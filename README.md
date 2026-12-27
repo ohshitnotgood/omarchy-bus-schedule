@@ -2,7 +2,9 @@
 
 Click **Stockholm Traffic** in the Omarchy bar to open the popup. Click the label again or anywhere outside the popup to close it.
 
-The popup shows the first five stops from the sample data in `BarWidget.qml`. Departure times are static. The widget makes no network requests. Omarchy loads the QML directly, so there is no build step.
+Each opening makes one HTTPS GET using `curl` to SL’s departure service for site `9091001001001080`. The popup groups upcoming buses by stop area and skips cancelled trips. Times are a snapshot. Close and reopen to refresh. There are no retries or background requests.
+
+Omarchy loads the QML directly, so there is no build step.
 
 ## Install
 
@@ -20,7 +22,7 @@ For a standalone installation, replace the `ln` command with the following comma
 ```sh
 plugin_dir="$HOME/.config/omarchy/plugins/ohshitnotgood.stockholm-traffic"
 mkdir -p "$plugin_dir"
-cp -r manifest.json BarWidget.qml i18n "$plugin_dir/"
+cp -r manifest.json BarWidget.qml Departures.mjs i18n "$plugin_dir/"
 ```
 
 ## Reload during development

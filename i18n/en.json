@@ -1,9 +1,13 @@
 {
   "label": "Stockholm Traffic",
-  "tooltip": "Click to toggle the sample timetable",
+  "tooltip": "Click to toggle the bus timetable",
   "title": "Stockholm SL Timetable",
   "stops": "Stops",
   "addStop": "Add stop",
   "searchStops": "Search for a stop…",
+  "loading": "Loading bus departures…",
+  "empty": "No upcoming bus departures.",
+  "failed": "Couldn’t load departures. Reopen to try again.",
+  "now": "Now",
   "minutes": { "one": "%1 min", "other": "%1 mins" }
 }

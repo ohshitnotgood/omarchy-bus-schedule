@@ -4,12 +4,12 @@
   "name": "Stockholm Traffic",
   "version": "0.1.0",
   "author": "ohshitnotgood",
-  "description": "A starter bar widget for Stockholm traffic.",
+  "description": "Stockholm SL bus departures on demand.",
   "kinds": ["bar-widget"],
   "entryPoints": { "barWidget": "BarWidget.qml" },
   "barWidget": {
     "displayName": "Stockholm Traffic",
-    "description": "Shows a placeholder for Stockholm traffic.",
+    "description": "Shows upcoming SL buses when opened.",
     "category": "Tools",
     "allowMultiple": false,
     "defaultSection": "right"
