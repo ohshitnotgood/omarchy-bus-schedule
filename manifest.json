@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "ohshitnotgood.stockholm-traffic",
+  "name": "Stockholm Traffic",
+  "version": "0.1.0",
+  "author": "ohshitnotgood",
+  "description": "A starter bar widget for Stockholm traffic.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Stockholm Traffic",
+    "description": "Shows a placeholder for Stockholm traffic.",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}
