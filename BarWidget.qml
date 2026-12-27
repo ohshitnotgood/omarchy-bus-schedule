@@ -15,32 +15,69 @@ BarWidget {
   property bool popupOpen: false
   property bool searching: false
   property var stops: []
-  property string statusKey: ""
+  property string modeFilter: ""
+  readonly property var visibleStops: {
+    if (!modeFilter) return stops
+    return stops.map(stop => ({
+      name: stop.name,
+      departures: stop.departures.filter(row => row.mode === root.modeFilter)
+    })).filter(stop => stop.departures.length > 0)
+  }
+  readonly property var traffic: bar?.shell?.serviceFor(moduleName) ?? null
+  property bool cacheReady: false
+  property bool stale: false
+  readonly property string statusKey: {
+    if (!traffic || traffic.failed || stale)
+      return stops.length ? "stale" : "failed"
+    if (!cacheReady) return "loading"
+    return visibleStops.length ? "" : "empty"
+  }
 
   onPopupOpenChanged: {
     searching = false
-    stops = []
-    statusKey = popupOpen ? "loading" : ""
-    requestLoader.active = popupOpen
+    if (!popupOpen) {
+      stops = []
+      cacheReady = false
+      stale = false
+    }
   }
 
-  // A fresh process per opening. Closing destroys it and its response handler.
+  // The reader exists only while this popup is open. Its initial load and
+  // subsequent reloads both go through the same on-disk snapshot.
   Loader {
-    id: requestLoader
-    active: false
+    active: root.popupOpen && !!root.traffic
     sourceComponent: Component {
-      Process {
-        command: new SL.DepartureRequest("9091001001001080").command()
-        running: true
-        stdout: StdioCollector {
-          waitForEnd: true
-          onStreamFinished: {
+      Item {
+        id: session
+        property var service: root.traffic
+        Component.onCompleted: service.openPopups++
+        Component.onDestruction: if (service) service.openPopups--
+
+        Connections {
+          target: session.service
+          function onCacheUpdated() { reader.reload() }
+        }
+
+        FileView {
+          id: reader
+          path: session.service ? session.service.cachePath : ""
+          preload: true
+          printErrors: false
+          onLoaded: {
             try {
-              const response = new SL.DepartureResponse(text)
-              root.stops = response.busStops()
-              root.statusKey = root.stops.length ? "" : "empty"
+              const snapshot = JSON.parse(text())
+              const age = Date.now() - snapshot.fetchedAt
+              if (!Number.isFinite(snapshot.fetchedAt) || age < 0)
+                throw new Error("Invalid cache timestamp")
+              const response = new SL.DepartureResponse(snapshot.departures)
+              const next = response.stopsByArea(snapshot.fetchedAt)
+              // Avoid resetting scroll positions on identical refreshes.
+              if (JSON.stringify(next) !== JSON.stringify(root.stops))
+                root.stops = next
+              root.cacheReady = true
+              root.stale = age > 45000
             } catch (error) {
-              root.statusKey = "failed"
+              root.stale = true
             }
           }
         }
@@ -89,7 +126,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(420))
+    contentWidth: popup.fittedContentWidth(Style.space(448))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
     Flickable {
@@ -110,6 +147,28 @@ BarWidget {
           font.bold: true
         }
 
+        RowLayout {
+          width: parent.width
+          spacing: Style.space(6)
+
+          Repeater {
+            model: [
+              { mode: "", key: "allModes" },
+              { mode: "M", key: "metros" },
+              { mode: "B", key: "buses" }
+            ]
+
+            Button {
+              required property var modelData
+              Layout.fillWidth: true
+              text: strings.t(modelData.key)
+              bordered: true
+              selected: root.modeFilter === modelData.mode
+              onClicked: root.modeFilter = modelData.mode
+            }
+          }
+        }
+
         TimetableText {
           text: strings.t("stops")
           font.bold: true
@@ -124,7 +183,7 @@ BarWidget {
         }
 
         Repeater {
-          model: root.stops
+          model: root.visibleStops
 
           Item {
             id: stop
@@ -188,6 +247,12 @@ BarWidget {
                     anchors.leftMargin: Style.space(3)
                     anchors.rightMargin: Style.space(3)
                     spacing: Style.space(10)
+
+                    TimetableText {
+                      Layout.preferredWidth: Style.space(18)
+                      text: departure.modelData.mode
+                      font.bold: true
+                    }
 
                     TimetableText {
                       Layout.preferredWidth: Style.space(40)

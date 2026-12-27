@@ -1,13 +1,17 @@
 {
   "label": "Stockholm Traffic",
-  "tooltip": "Click to toggle the bus timetable",
+  "tooltip": "Click to toggle the bus and metro timetable",
   "title": "Stockholm SL Timetable",
+  "allModes": "Metros and buses",
+  "metros": "Metros",
+  "buses": "Buses",
   "stops": "Stops",
   "addStop": "Add stop",
   "searchStops": "Search for a stop…",
-  "loading": "Loading bus departures…",
-  "empty": "No upcoming bus departures.",
-  "failed": "Couldn’t load departures. Reopen to try again.",
+  "loading": "Loading bus and metro departures…",
+  "empty": "No upcoming departures for this filter.",
+  "failed": "Couldn’t load departures. Waiting for an update.",
+  "stale": "Refresh failed or delayed. Showing cached times.",
   "now": "Now",
   "minutes": { "one": "%1 min", "other": "%1 mins" }
 }

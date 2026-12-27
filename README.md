@@ -2,7 +2,13 @@
 
 Click **Stockholm Traffic** in the Omarchy bar to open the popup. Click the label again or anywhere outside the popup to close it.
 
-Each opening makes one HTTPS GET using `curl` to SL’s departure service for site `9091001001001080`. The popup groups upcoming buses by stop area and skips cancelled trips. Times are a snapshot. Close and reopen to refresh. There are no retries or background requests.
+## Background updates
+
+While the plugin is enabled, one shared service uses `curl` to fetch SL site `9091001001001080` at startup and every 30 seconds. While any timetable is open, the interval is 5 seconds. Disable the plugin to stop background requests.
+
+Each successful cycle atomically replaces `$XDG_CACHE_HOME/omarchy/stockholm-traffic/departures.json` (normally under `~/.cache`). Opening the popup reads this file without sending a request. The popup reloads it after each successful write and groups buses (**B**) and metros (**M**) by stop area, excluding cancelled trips. Failed requests leave the previous file intact.
+
+Requests time out after 4 seconds and never overlap. Times reflect the last successful fetch. The popup flags cached times after a failed refresh or when it reads a snapshot older than 45 seconds.
 
 Omarchy loads the QML directly, so there is no build step.
 
@@ -22,7 +28,7 @@ For a standalone installation, replace the `ln` command with the following comma
 ```sh
 plugin_dir="$HOME/.config/omarchy/plugins/ohshitnotgood.stockholm-traffic"
 mkdir -p "$plugin_dir"
-cp -r manifest.json BarWidget.qml Departures.mjs i18n "$plugin_dir/"
+cp -r manifest.json BarWidget.qml Service.qml Departures.mjs i18n "$plugin_dir/"
 ```
 
 ## Reload during development
