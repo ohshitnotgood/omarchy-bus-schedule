@@ -5,35 +5,43 @@ Preserve the following behavior when changing the Omarchy plugin.
 ## Background fetching
 
 `Service.qml` owns one polling timer shared by all bar widgets across monitors.
-Use `DepartureRequest` in `Departures.mjs` to fetch SL site `9091001001001080`.
+Use a shared worker per distinct SL site. The original Centralen and T-Centralen entries both use `9091001001001080`.
 
-| Event or state | Fetch schedule |
-| --- | --- |
-| Service starts | Fetch once as soon as the cache directory is ready |
-| All popups closed | Every 30 seconds |
-| At least one popup open | Every 5 seconds |
-
-Opening or closing a popup changes the interval without triggering an immediate
-request. Track open popups across monitors and return to 30 seconds only when
-the last one closes. Keep the four-second request timeout. Skip a cycle if a
-request or cache write is still in progress.
+Fetch once when the cache directory is ready and every 5 seconds thereafter.
+Opening or closing a popup must leave the timer unchanged and must never
+trigger an extra request. Keep the four-second request timeout. Skip a cycle
+if a request or cache write is still in progress.
 
 ## Cache writes
 
-Store the snapshot at `$XDG_CACHE_HOME/omarchy/stockholm-traffic/departures.json`.
-Use `~/.cache` when `XDG_CACHE_HOME` is unset or empty.
+Store the original snapshot at `$XDG_CACHE_HOME/omarchy/stockholm-traffic/departures.json`.
+Use `departures-<siteId>.json` alongside it for other sites. Use `~/.cache` when `XDG_CACHE_HOME` is unset or empty.
 
 - Validate each response with `DepartureResponse` before writing.
 - Atomically replace the file on every successful cycle, even when departures
   are unchanged. Store `fetchedAt` as Unix time in milliseconds and `departures`
   as the full SL response array.
-- Emit `cacheUpdated` only after the write succeeds. On failure, retain the last
+- Reload the site cache after each successful write. On failure, retain the last
   good snapshot and let the next scheduled cycle retry.
 
-## Popup reads
+## Favorite route
 
-`BarWidget.qml` reads the cache when the popup opens and reloads it on
-`cacheUpdated`. Keep network requests out of the widget. If the first snapshot
+Keep a single favorite in the shared service. Write only its ID to the
+extensionless `favorite` file beside `departures.json`. Clearing the star
+writes an empty file. Polling and filtering must leave this file untouched.
+Use the departure stop, destination, transport type, track, and line as the route ID.
+Exclude timestamps and journey numbers. Keep repeated trips visible and star
+only the earliest matching departure.
+
+Resolve the favorite against all cached departures before applying quick filters.
+Show the line, destination, and time in the bar (`T11 Akalla · 2 mins`, B for buses) and a single non-scrolling row above the
+stop lists. If the saved route is absent, show “favorite route not available
+at the moment” in both places and allow the user to clear it. With no favorite,
+keep the `SL` bar label and hide the section.
+
+## Bar and popup reads
+
+The service reads each cache on startup, on popup open, and after each write, including while closed. Keep network requests out of the widget. If the first snapshot
 is pending, show the loading state.
 
 Start each row with **B** for bus or **M** for metro, followed by the line number.
@@ -42,3 +50,13 @@ scroll positions by leaving the model untouched when the rows are unchanged.
 Show a warning if a refresh fails or the snapshot is older than 45 seconds
 when read. Keep available rows visible. Distinguish a failed load from a
 successful response with no upcoming buses or metros.
+
+## Stop search
+
+Run SL location lookups through the service independently of departure polling.
+Debounce edits by 250 ms. Cancel pending work on edits, Escape, or popup close.
+Only the latest query may update the results. Keep stop names in plain text.
+
+Persist up to five regular stops in `stops.json`. Enter adds the highlighted
+result. Keep the limit independent of filters and exclude the favorite.
+Deleting a regular stop must not clear the favorite or interrupt its updates.
