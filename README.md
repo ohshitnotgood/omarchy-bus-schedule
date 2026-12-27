@@ -1,14 +1,28 @@
 # Stockholm Traffic
 
-Click **Stockholm Traffic** in the Omarchy bar to open the popup. Click the label again or anywhere outside the popup to close it.
+Click **SL** or the favorite journey in the Omarchy bar to open the popup. Click the label again or anywhere outside the popup to close it.
+
+## Search stops
+
+Click **Add stop** and type a name. After a 250 ms pause, the widget sends the query to SL’s location lookup service and shows up to ten matches. Scroll to see more than five. Use ↑ and ↓ to highlight a result, then press Enter to add it. Clicking a result also adds it. Escape cancels the search.
+
+Save up to five stops. Use the trash button beside a stop name to remove it. Favorites stay separate and do not count toward the limit. The list is stored in `stops.json` beside the departure cache.
+
+## Favorite route
+
+Click ☆ to follow the next departure on that route. Selecting another route replaces the previous favorite across all filters and monitors. Click ★ to clear it.
+
+The bar shows the line, destination, and remaining time (e.g. `T11 Akalla · 2 mins` for a metro or `B65 Hornsberg · 3 mins` for a bus) even with the popup closed. The popup shows the same journey in a separate, non-scrolling **Favorite** section above the stops. Quick filters only affect the stop lists. If the saved route is missing, both surfaces show “favorite route not available at the moment”. Clearing the favorite restores the `SL` bar label.
+
+The extensionless `favorite` file beside `departures.json` holds one route ID, or is empty when cleared. The ID includes the departure stop, destination, transport type, track, and line. Only the next matching departure is starred. Older favorites are migrated automatically when loaded.
 
 ## Background updates
 
-While the plugin is enabled, one shared service uses `curl` to fetch SL site `9091001001001080` at startup and every 30 seconds. While any timetable is open, the interval is 5 seconds. Disable the plugin to stop background requests.
+While the plugin is enabled, one shared service uses `curl` to fetch each distinct SL site at startup and every 5 seconds, whether the popup is open or closed. Disable the plugin to stop background requests.
 
-Each successful cycle atomically replaces `$XDG_CACHE_HOME/omarchy/stockholm-traffic/departures.json` (normally under `~/.cache`). Opening the popup reads this file without sending a request. The popup reloads it after each successful write and groups buses (**B**) and metros (**M**) by stop area, excluding cancelled trips. Failed requests leave the previous file intact.
+The cache directory is `$XDG_CACHE_HOME/omarchy/stockholm-traffic` (normally under `~/.cache`). Centralen and T-Centralen share the original `departures.json`. Other sites use `departures-<siteId>.json`. Each successful response atomically replaces its own snapshot. Opening the popup reads this file without sending a request. The widget reloads it after each successful write and groups buses (**B**) and metros (**M**) by stop area, excluding cancelled trips. Failed requests leave the previous file intact.
 
-Requests time out after 4 seconds and never overlap. Times reflect the last successful fetch. The popup flags cached times after a failed refresh or when it reads a snapshot older than 45 seconds.
+Requests time out after 4 seconds and never overlap for the same site. Times reflect the last successful fetch. The popup flags cached times after a failed refresh or when it reads a snapshot older than 45 seconds.
 
 Omarchy loads the QML directly, so there is no build step.
 
@@ -28,7 +42,7 @@ For a standalone installation, replace the `ln` command with the following comma
 ```sh
 plugin_dir="$HOME/.config/omarchy/plugins/ohshitnotgood.stockholm-traffic"
 mkdir -p "$plugin_dir"
-cp -r manifest.json BarWidget.qml Service.qml Departures.mjs i18n "$plugin_dir/"
+cp -r manifest.json BarWidget.qml Service.qml Departures.mjs StopSearch.mjs i18n "$plugin_dir/"
 ```
 
 ## Reload during development

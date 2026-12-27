@@ -45,6 +45,13 @@ function label(value, limit) {
     return typeof value === "string" && value.length <= limit ? value.trim() : ""
 }
 
+export function migrateFavorite(id) {
+    const fields = id.split("|")
+    // The old six-field ID stored a scheduled time after the origin.
+    if (fields.length === 6) fields.splice(1, 1)
+    return fields.join("|")
+}
+
 export class DepartureResponse {
     constructor(body) {
         // Keep the full SL records, including journeyNumber, track, deviations,
@@ -58,6 +65,7 @@ export class DepartureResponse {
     stopsByArea(now = Date.now()) {
         const wallTime = stockholmWallTime(now)
         const stops = []
+        const earliest = new Map()
         for (const row of this.departures) {
             const type = row.transport.transportType
             if (type !== "BUS" && type !== "METRO") continue
@@ -72,15 +80,33 @@ export class DepartureResponse {
             const minutes = minutesLeft(row.time, wallTime)
             if (!name || !line || !destination || minutes === null) continue
 
+            const routeId = [name, destination, type, track, line]
+                .map(value => encodeURIComponent(value)).join("|")
+
             let stop = stops.find(s => s.name === name)
             if (!stop) {
                 if (stops.length >= 5) continue
                 stop = { name, departures: [] }
                 stops.push(stop)
             }
-            if (stop.departures.length < 100)
-                stop.departures.push({ mode, line, track, destination, minutes })
+            if (stop.departures.length >= 100) continue
+            const rowData = { routeId, mode, line, track, destination, minutes, nextForRoute: false }
+            stop.departures.push(rowData)
+
+            // Keep every departure visible, but mark only the first in a tie.
+            const previous = earliest.get(routeId)
+            if (!previous || minutes < previous.minutes) {
+                if (previous) previous.nextForRoute = false
+                rowData.nextForRoute = true
+                earliest.set(routeId, rowData)
+            }
         }
         return stops
     }
+}
+
+export function barLabel(row, time) {
+    const prefix = row.mode === "M" ? "T" : "B"
+    return (prefix + row.line + " " + row.destination + " · " + time)
+        .replace(/</g, "‹").replace(/>/g, "›").replace(/[\r\n\t]+/g, " ")
 }
