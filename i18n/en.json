@@ -1,4 +1,9 @@
 {
   "label": "Stockholm Traffic",
-  "tooltip": "Live traffic data is not connected yet."
+  "tooltip": "Click to toggle the sample timetable",
+  "title": "Stockholm SL Timetable",
+  "stops": "Stops",
+  "addStop": "Add stop",
+  "searchStops": "Search for a stop…",
+  "minutes": { "one": "%1 min", "other": "%1 mins" }
 }
