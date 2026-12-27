@@ -48,6 +48,13 @@ BarWidget {
     }
   }
 
+  FontMetrics {
+    id: departureFont
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    font.bold: true
+  }
+
   component TimetableText: Text {
     textFormat: Text.PlainText
     color: Commons.Color.popups.text
@@ -143,20 +150,27 @@ BarWidget {
                 font.bold: true
               }
 
-              Repeater {
+              ListView {
+                id: departures
+                readonly property int rowHeight: Math.ceil(departureFont.height) + Style.space(6)
+                width: stopContent.width
+                height: Math.min(count, 7) * rowHeight
+                clip: true
+                interactive: count > 7
+                boundsBehavior: Flickable.StopAtBounds
+                snapMode: ListView.SnapToItem
                 model: stop.modelData.departures
 
-                Item {
+                delegate: Item {
                   id: departure
                   required property var modelData
-                  width: stopContent.width
-                  implicitHeight: cells.implicitHeight
+                  width: departures.width
+                  height: departures.rowHeight
 
                   HoverHandler { id: rowHover }
 
                   Rectangle {
                     anchors.fill: parent
-                    anchors.margins: -Style.space(3)
                     radius: Style.space(4)
                     color: Commons.Color.accent
                     opacity: rowHover.hovered ? 0.16 : 0
@@ -170,8 +184,9 @@ BarWidget {
                   }
 
                   RowLayout {
-                    id: cells
                     anchors.fill: parent
+                    anchors.leftMargin: Style.space(3)
+                    anchors.rightMargin: Style.space(3)
                     spacing: Style.space(10)
 
                     TimetableText {
