@@ -4,12 +4,12 @@
   "name": "Stockholm Traffic",
   "version": "0.1.0",
   "author": "ohshitnotgood",
-  "description": "Stockholm SL bus departures on demand.",
-  "kinds": ["bar-widget"],
-  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "description": "Stockholm SL bus and metro departures with background updates.",
+  "kinds": ["bar-widget", "service"],
+  "entryPoints": { "barWidget": "BarWidget.qml", "service": "Service.qml" },
   "barWidget": {
     "displayName": "Stockholm Traffic",
-    "description": "Shows upcoming SL buses when opened.",
+    "description": "Shows upcoming SL buses and metros when opened.",
     "category": "Tools",
     "allowMultiple": false,
     "defaultSection": "right"

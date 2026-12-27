@@ -9,7 +9,7 @@ export class DepartureRequest {
 
     command() {
         // Disable curlrc so local defaults cannot add retries or redirects.
-        return ["curl", "--disable", "--silent", "--fail", "--max-time", "10",
+        return ["curl", "--disable", "--silent", "--fail", "--max-time", "4",
                 "--max-filesize", "1048576", "--request", this.method,
                 "--header", "Accept: application/json", this.url]
     }
@@ -49,16 +49,19 @@ export class DepartureResponse {
     constructor(body) {
         // Keep the full SL records, including journeyNumber, track, deviations,
         // scheduled/expected/display times and all transport metadata.
-        this.departures = JSON.parse(body)
-        if (!Array.isArray(this.departures) || this.departures.length > 1000)
+        this.departures = typeof body === "string" ? JSON.parse(body) : body
+        if (!Array.isArray(this.departures) || this.departures.length > 1000 ||
+            this.departures.some(row => !row || !row.transport || !row.time))
             throw new Error("Invalid departure list")
     }
 
-    busStops(now = Date.now()) {
+    stopsByArea(now = Date.now()) {
         const wallTime = stockholmWallTime(now)
         const stops = []
         for (const row of this.departures) {
-            if (!row || !row.transport || row.transport.transportType !== "BUS") continue
+            const type = row.transport.transportType
+            if (type !== "BUS" && type !== "METRO") continue
+            const mode = type === "BUS" ? "B" : "M"
             if (Array.isArray(row.deviations) &&
                 row.deviations.some(d => d && d.consequence === "CANCELLED")) continue
 
@@ -75,8 +78,8 @@ export class DepartureResponse {
                 stop = { name, departures: [] }
                 stops.push(stop)
             }
-            if (stop.departures.length < 50)
-                stop.departures.push({ line, track, destination, minutes })
+            if (stop.departures.length < 100)
+                stop.departures.push({ mode, line, track, destination, minutes })
         }
         return stops
     }
