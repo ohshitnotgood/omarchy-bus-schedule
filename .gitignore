@@ -1,0 +1,27 @@
+research/
+
+# Qt and QML caches
+.qmlcache/
+*.qmlc
+*.jsc
+.qmlls.ini
+
+# Local editor settings and backups
+*.qmlproject.user*
+*.pro.user*
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+/.aws/
+
+# Logs and desktop metadata
+*.log
+.DS_Store
+Thumbs.db
