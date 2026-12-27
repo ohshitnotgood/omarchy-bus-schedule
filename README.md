@@ -1,6 +1,8 @@
 # Stockholm Traffic
 
-A minimal Omarchy bar widget with a static label and tooltip. It makes no network requests. Omarchy loads the QML directly, so there is no build step.
+Click **Stockholm Traffic** in the Omarchy bar to open the popup. Click the label again or anywhere outside the popup to close it.
+
+The popup shows the first five stops from the sample data in `BarWidget.qml`. Departure times are static. The widget makes no network requests. Omarchy loads the QML directly, so there is no build step.
 
 ## Install
 
@@ -21,6 +23,22 @@ mkdir -p "$plugin_dir"
 cp -r manifest.json BarWidget.qml i18n "$plugin_dir/"
 ```
 
-## Edit
+## Reload during development
 
-Change the widget in `BarWidget.qml` and its text in `i18n/en.json`. If you installed a copy, copy the files again after editing. Run `omarchy-shell shell reloadPlugins` if changes don't appear automatically.
+With a symlinked installation, edit files directly in your checkout. No copying is needed. Omarchy's file watcher can miss changes inside a symlinked directory.
+
+If you installed a standalone copy, repeat the copy commands above after each edit. Omarchy watches the installed files.
+
+If changes don't appear, force Omarchy to reload all plugins without restarting the shell.
+
+```sh
+omarchy-shell shell reloadPlugins
+```
+
+### The label appears but clicking it does nothing
+
+During development with a symlinked checkout, Omarchy kept running the old QML after the popup was added. Restarting the shell loaded the updated click handler and fixed the popup. If a plugin reload leaves the widget unchanged, restart the entire Omarchy shell.
+
+```sh
+omarchy restart shell
+```
