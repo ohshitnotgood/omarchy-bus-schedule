@@ -3,6 +3,8 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import Quickshell.Io
+import "Departures.mjs" as SL
 
 BarWidget {
   id: root
@@ -12,18 +14,39 @@ BarWidget {
 
   property bool popupOpen: false
   property bool searching: false
-  onPopupOpenChanged: if (!popupOpen) searching = false
+  property var stops: []
+  property string statusKey: ""
 
-  readonly property var stops: [
-    { name: "Vasjöbacken", departures: [
-      { line: "540", destination: "Sollentuna Centrum", minutes: 3 },
-      { line: "510", destination: "Edsviken", minutes: 5 }
-    ] },
-    { name: "Sollentuna Centrum", departures: [
-      { line: "179", destination: "Vällingby", minutes: 3 },
-      { line: "510", destination: "Edsviken", minutes: 5 }
-    ] }
-  ]
+  onPopupOpenChanged: {
+    searching = false
+    stops = []
+    statusKey = popupOpen ? "loading" : ""
+    requestLoader.active = popupOpen
+  }
+
+  // A fresh process per opening. Closing destroys it and its response handler.
+  Loader {
+    id: requestLoader
+    active: false
+    sourceComponent: Component {
+      Process {
+        command: new SL.DepartureRequest("9091001001001080").command()
+        running: true
+        stdout: StdioCollector {
+          waitForEnd: true
+          onStreamFinished: {
+            try {
+              const response = new SL.DepartureResponse(text)
+              root.stops = response.busStops()
+              root.statusKey = root.stops.length ? "" : "empty"
+            } catch (error) {
+              root.statusKey = "failed"
+            }
+          }
+        }
+      }
+    }
+  }
 
   component TimetableText: Text {
     textFormat: Text.PlainText
@@ -59,7 +82,7 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(380))
+    contentWidth: popup.fittedContentWidth(Style.space(420))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
     Flickable {
@@ -86,30 +109,21 @@ BarWidget {
           opacity: 0.75
         }
 
+        TimetableText {
+          visible: root.statusKey !== ""
+          text: visible ? strings.t(root.statusKey) : ""
+          width: parent.width
+          wrapMode: Text.Wrap
+        }
+
         Repeater {
-          model: root.stops.slice(0, 5)
+          model: root.stops
 
           Item {
             id: stop
             required property var modelData
             width: column.width
             implicitHeight: stopContent.implicitHeight + Style.space(12)
-
-            HoverHandler { id: stopHover }
-
-            Rectangle {
-              anchors.fill: parent
-              radius: Style.space(4)
-              color: Commons.Color.accent
-              opacity: stopHover.hovered ? 0.16 : 0
-
-              Behavior on opacity {
-                NumberAnimation {
-                  duration: Style.duration(100)
-                  easing.type: Easing.OutCubic
-                }
-              }
-            }
 
             Rectangle {
               width: parent.width
@@ -132,28 +146,57 @@ BarWidget {
               Repeater {
                 model: stop.modelData.departures
 
-                RowLayout {
+                Item {
                   id: departure
                   required property var modelData
                   width: stopContent.width
-                  spacing: Style.space(10)
+                  implicitHeight: cells.implicitHeight
 
-                  TimetableText {
-                    Layout.preferredWidth: Style.space(40)
-                    text: departure.modelData.line
-                    font.bold: true
+                  HoverHandler { id: rowHover }
+
+                  Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -Style.space(3)
+                    radius: Style.space(4)
+                    color: Commons.Color.accent
+                    opacity: rowHover.hovered ? 0.16 : 0
+
+                    Behavior on opacity {
+                      NumberAnimation {
+                        duration: Style.duration(rowHover.hovered ? 60 : 40)
+                        easing.type: Easing.OutCubic
+                      }
+                    }
                   }
 
-                  TimetableText {
-                    Layout.fillWidth: true
-                    text: departure.modelData.destination
-                    elide: Text.ElideRight
-                  }
+                  RowLayout {
+                    id: cells
+                    anchors.fill: parent
+                    spacing: Style.space(10)
 
-                  TimetableText {
-                    readonly property int minutes: departure.modelData.minutes
-                    text: strings.tn("minutes", minutes).arg(Commons.I18n.formatNumber(minutes))
-                    font.bold: true
+                    TimetableText {
+                      Layout.preferredWidth: Style.space(40)
+                      text: departure.modelData.line
+                      font.bold: true
+                    }
+
+                    TimetableText {
+                      Layout.fillWidth: true
+                      text: departure.modelData.destination
+                      elide: Text.ElideRight
+                    }
+
+                    TimetableText {
+                      readonly property int minutes: departure.modelData.minutes
+                      text: minutes === 0 ? strings.t("now") : strings.tn("minutes", minutes).arg(Commons.I18n.formatNumber(minutes))
+                      font.bold: true
+                    }
+
+                    TimetableText {
+                      Layout.preferredWidth: Style.space(32)
+                      horizontalAlignment: Text.AlignRight
+                      text: departure.modelData.track || "—"
+                    }
                   }
                 }
               }
