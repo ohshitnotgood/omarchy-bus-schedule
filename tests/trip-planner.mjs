@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
-import { encodePlaceId, decodePlaceId, StopSearchResponse } from "../StopSearch.mjs"
-import { migrateFavorite } from "../Departures.mjs"
-import { TripRequest, TripResponse, identifyTrips, favoriteEndpoints, matchTrip, minutesToBoard, minutesToPickup, tripBarLabel } from "../TripPlanner.mjs"
+import { encodePlaceId, decodePlaceId, StopSearchResponse } from "../core/StopSearch.mjs"
+import { migrateFavorite } from "../core/Departures.mjs"
+import { TripRequest, TripResponse, identifyTrips, favoriteEndpoints, matchTrip, minutesToBoard, minutesToPickup, tripBarLabel } from "../core/TripPlanner.mjs"
 
 const from = "9091001000005525"
 const to = "9091001000009506"

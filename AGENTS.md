@@ -4,7 +4,7 @@ Preserve the following behavior when changing the Omarchy plugin.
 
 ## Background fetching
 
-`Service.qml` owns one polling timer shared by all bar widgets across monitors.
+`core/Service.qml` owns one polling timer shared by all bar widgets across monitors.
 Use a shared worker per distinct SL site. The original Centralen, T-Centralen and Stockholm City entries use `9091001001001080`.
 
 Fetch once when the cache directory is ready and every 5 seconds thereafter.
