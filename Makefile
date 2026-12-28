@@ -1,7 +1,7 @@
 QMLLINT ?= $(or $(shell command -v qmllint),/usr/lib/qt6/bin/qmllint)
 OMARCHY_SHELL ?= /usr/share/omarchy/shell
 
-.PHONY: lint lint-js lint-qml install reload
+.PHONY: lint lint-js lint-qml install reload logs
 
 lint: lint-js lint-qml
 
@@ -33,3 +33,10 @@ install:
 
 reload:
 	omarchy restart shell
+
+logs:
+	@set -eu; \
+	name=$$(echo 'import { api } from "./core/Api.mjs"; console.log(api.cacheName)' | deno run -); \
+	dir="$${XDG_STATE_HOME:-$$HOME/.local/state}/omarchy/$$name/logs"; \
+	mkdir -p -- "$$dir"; \
+	xdg-open "$$dir"
