@@ -19,8 +19,9 @@ import { addStop, defaults, readStops, stopRows, stockholm } from "../StopSearch
 
 const original = defaults()
 assert.equal(addStop(original, { siteId: stockholm }), null)
-assert.equal(addStop(original.slice(1), { siteId: stockholm })[1].area, "Centralen")
-const three = addStop(original, site)
+assert.equal(addStop(original.slice(1), { siteId: stockholm }).at(-1).area, "Centralen")
+assert.equal(original[2].area, "Stockholm City")
+const three = addStop(original.slice(0, 2), site)
 assert.equal(addStop(three, site), null)
 const four = addStop(three, { siteId: "9091001000009205", name: "Stadion" })
 const five = addStop(four, { siteId: "9091001000009164", name: "Stureby" })
