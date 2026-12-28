@@ -6,7 +6,7 @@
   "author": "ohshitnotgood",
   "description": "Stockholm SL departures and trip planning.",
   "kinds": ["bar-widget", "service"],
-  "entryPoints": { "barWidget": "BarWidget.qml", "service": "Service.qml" },
+  "entryPoints": { "barWidget": "ui/BarWidget.qml", "service": "core/Service.qml" },
   "barWidget": {
     "displayName": "Stockholm Traffic",
     "description": "Check SL departures or plan a trip between stops.",

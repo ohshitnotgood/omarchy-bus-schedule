@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { barLabel } from "../Departures.mjs"
+import { barLabel } from "../core/Departures.mjs"
 
 const metro = { mode: "M", line: "11", destination: "Akalla" }
 assert.equal(barLabel(metro, "2 mins"), "T11 Akalla · 2 mins")

@@ -3,9 +3,9 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "StopSearch.mjs" as Search
-import "Departures.mjs" as SL
-import "TripPlanner.mjs" as Planner
+import "../core/StopSearch.mjs" as Search
+import "../core/Departures.mjs" as SL
+import "../core/TripPlanner.mjs" as Planner
 
 BarWidget {
   id: root
@@ -173,7 +173,7 @@ BarWidget {
 
   Translations {
     id: strings
-    directory: Qt.resolvedUrl("i18n")
+    directory: Qt.resolvedUrl("../i18n")
   }
 
   WidgetButton {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { StopSearchRequest, StopSearchResponse } from "../StopSearch.mjs"
+import { StopSearchRequest, StopSearchResponse } from "../core/StopSearch.mjs"
 
 const request = new StopSearchRequest(" Väsjöbacken (Sollentuna) ")
 assert.equal(request.url, "https://services.c.web.sl.se/locationwebservice/lookup/withoutCommercialSites?search=V%C3%A4sj%C3%B6backen+%28Sollentuna%29&type=1")
@@ -15,7 +15,7 @@ assert.deepEqual(hits([site, site, null, { ...site, siteId: 1 }, { ...site, loca
     [{ siteId: site.siteId, name: site.name }])
 assert.equal(hits(Array.from({ length: 12 }, (_, i) => ({ ...site, siteId: String(i).padStart(16, "0") }))).length, 10)
 
-import { addStop, defaults, readStops, stopRows, stockholm } from "../StopSearch.mjs"
+import { addStop, defaults, readStops, stopRows, stockholm } from "../core/StopSearch.mjs"
 
 const original = defaults()
 assert.equal(addStop(original, { siteId: stockholm }), null)

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "TripPlanner.mjs" as Planner
+import "../core/TripPlanner.mjs" as Planner
 
 Rectangle {
   id: card

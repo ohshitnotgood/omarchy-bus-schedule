@@ -52,7 +52,7 @@ For a standalone installation, replace the `ln` command with the following comma
 ```sh
 plugin_dir="$HOME/.config/omarchy/plugins/ohshitnotgood.stockholm-traffic"
 mkdir -p "$plugin_dir"
-cp -r manifest.json BarWidget.qml Service.qml StopField.qml TripCard.qml TripPlanner.qml Departures.mjs StopSearch.mjs TripPlanner.mjs i18n "$plugin_dir/"
+cp -r manifest.json core ui i18n "$plugin_dir/"
 ```
 
 ## Reload during development
