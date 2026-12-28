@@ -82,7 +82,7 @@ Column {
 
   Timer {
     id: timeout
-    interval: 9000
+    interval: 17000
     onTriggered: {
       planner.resetTrips()
       planner.status = "planFailed"

@@ -67,7 +67,7 @@ Column {
 
   Timer {
     id: searchTimeout
-    interval: 5000
+    interval: 9000
     onTriggered: {
       root.resetSearch()
       root.searchStatus = "searchFailed"

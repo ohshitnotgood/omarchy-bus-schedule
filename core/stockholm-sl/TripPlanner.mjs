@@ -15,7 +15,7 @@ export class TripRequest {
     }
 
     command() {
-        return ["curl", "--disable", "--silent", "--fail", "--max-time", "8",
+        return ["curl", "--disable", "--silent", "--fail", "--write-out", "%{stderr}%{response_code}", "--max-time", "8",
                 "--max-filesize", "1048576", "--header", "Content-Type: application/json",
                 "--data-raw", this.body, this.url]
     }
