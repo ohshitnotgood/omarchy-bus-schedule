@@ -4,7 +4,8 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "../core/StopSearch.mjs" as Search
-import "../core/Departures.mjs" as SL
+import "../core/Departures.mjs" as Departures
+import "../core/Api.mjs" as Transit
 import "../core/TripPlanner.mjs" as Planner
 
 BarWidget {
@@ -32,7 +33,7 @@ BarWidget {
     for (const stop of traffic.savedStops) {
       const worker = traffic.workers[stop.siteId]
       const rows = Search.stopRows(stop, worker?.areas ?? [])
-      const filtered = modeFilter ? rows.filter(row => SL.matchesMode(row, modeFilter)) : rows
+      const filtered = modeFilter ? rows.filter(row => Departures.matchesMode(row, modeFilter)) : rows
       if (rows.length && !filtered.length) continue
       const status = worker?.failed || worker?.stale ? (rows.length ? "stale" : "failed")
         : !worker?.ready ? "loading" : !rows.length ? "empty" : ""
@@ -187,10 +188,10 @@ BarWidget {
         const countdown = mins === null ? "—" : mins < 0 ? strings.t("departed") : root.timeLabel(mins)
         return Planner.tripBarLabel(root.favoriteTrip, countdown) + (root.traffic.tripFailed ? " ⚠" : "")
       }
-      if (!root.favoriteId) return strings.t("label")
+      if (!root.favoriteId) return Transit.api.shortName
       if (!root.favorite) return strings.t("favoriteUnavailable")
       const row = root.favorite.row
-      return SL.barLabel(row, root.timeLabel(row.minutes), root.favorite.stop)
+      return Departures.barLabel(row, root.timeLabel(row.minutes), root.favorite.stop)
     }
     tooltipText: strings.t("tooltip")
     onPressed: function(mouseButton) {
@@ -235,7 +236,7 @@ BarWidget {
         spacing: Style.space(12)
 
         TimetableText {
-          text: strings.t("title")
+          text: Transit.api.title
           font.pixelSize: Style.font.subtitle
           font.bold: true
         }
@@ -279,16 +280,12 @@ BarWidget {
             spacing: Style.space(6)
 
             Repeater {
-              model: [
-                { mode: "", key: "allModes" },
-                { mode: "M", key: "metros" },
-                { mode: "B", key: "buses" }
-              ]
+              model: Transit.api.filters
 
               Button {
                 required property var modelData
                 Layout.fillWidth: true
-                text: strings.t(modelData.key)
+                text: modelData.label || strings.t(modelData.key)
                 fontSize: Style.font.body
                 verticalPadding: Style.space(5)
                 horizontalPadding: Style.space(6)

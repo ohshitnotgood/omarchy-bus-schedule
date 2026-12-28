@@ -1,7 +1,8 @@
 import assert from "node:assert/strict"
-import { encodePlaceId, decodePlaceId, StopSearchResponse } from "../core/StopSearch.mjs"
+import { encodePlaceId, decodePlaceId, StopSearchResponse } from "../core/stockholm-sl/StopSearch.mjs"
 import { migrateFavorite } from "../core/Departures.mjs"
-import { TripRequest, TripResponse, identifyTrips, favoriteEndpoints, matchTrip, minutesToBoard, minutesToPickup, tripBarLabel } from "../core/TripPlanner.mjs"
+import { JourneyRequest as TripRequest, JourneyResponse as TripResponse } from "../core/stockholm-sl/index.mjs"
+import { identifyTrips, favoriteEndpoints, matchTrip, minutesToBoard, minutesToPickup, tripBarLabel } from "../core/TripPlanner.mjs"
 
 const from = "9091001000005525"
 const to = "9091001000009506"
@@ -11,7 +12,7 @@ assert.equal(encodePlaceId(from), origin)
 assert.equal(decodePlaceId(destination), to)
 assert.throws(() => decodePlaceId("invalid"))
 assert.throws(() => new TripRequest(from, from))
-assert.deepEqual(JSON.parse(new TripRequest(from, to).body), {
+assert.deepEqual(JSON.parse(new TripRequest(origin, destination).body), {
     origin: { placeId: origin }, destination: { placeId: destination }
 })
 const site = { name: "Väsjöbacken", placeId: origin, locationType: "SITE" }

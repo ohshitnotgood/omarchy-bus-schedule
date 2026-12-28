@@ -36,6 +36,10 @@ Departure requests time out after 4 seconds and never overlap for the same site.
 
 Omarchy loads the QML directly, so there is no build step.
 
+## Adapting to another city
+
+Implement the [provider contract](core/PROVIDERS.md) in a new folder under `core/` and select it in `core/Api.mjs`. The [Stockholm SL adapter](core/stockholm-sl/index.mjs) is the reference. The [mock provider test](tests/provider.mjs) shows a smaller example with ferry services and short station codes.
+
 ## Install
 
 From the repository root, link your checkout into Omarchy's plugin directory and add the widget to the right side of the bar.

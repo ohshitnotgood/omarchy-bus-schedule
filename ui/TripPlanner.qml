@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "../core/Api.mjs" as Transit
 
 Column {
   id: planner
@@ -157,7 +158,7 @@ Column {
     LabelText {
       Layout.fillWidth: true
       wrapMode: Text.Wrap
-      text: planner.strings.t(planner.status || "journeys")
+      text: planner.status ? planner.strings.t(planner.status) : planner.strings.t("journeys").arg(Transit.api.city)
       font.pixelSize: Style.font.caption
       opacity: 0.8
     }

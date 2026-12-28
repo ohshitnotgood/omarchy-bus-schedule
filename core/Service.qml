@@ -1,7 +1,8 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "Departures.mjs" as SL
+import "Departures.mjs" as Departures
+import "Api.mjs" as Transit
 import "StopSearch.mjs" as Search
 import "TripPlanner.mjs" as Planner
 
@@ -10,7 +11,7 @@ Item {
   id: service
 
   readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME")
-    || Quickshell.env("HOME") + "/.cache") + "/omarchy/stockholm-traffic"
+    || Quickshell.env("HOME") + "/.cache") + "/omarchy/" + Transit.api.cacheName
   property bool failed: false
   property var savedStops: []
   property var pinned: null
@@ -30,13 +31,13 @@ Item {
 
   // Each popup owns its lookup, independent of the departure polling timer.
   function lookupStop(owner, query) {
-    const request = new Search.StopSearchRequest(query)
-    return lookupComponent.createObject(owner, { command: request.command() })
+    const request = Transit.api.searchStops(query)
+    return lookupComponent.createObject(owner, { command: request })
   }
 
   function planTrip(owner, from, to) {
-    const request = new Planner.TripRequest(from, to)
-    return lookupComponent.createObject(owner, { command: request.command(), fromId: from, toId: to })
+    const request = Transit.api.planTrip(from, to)
+    return lookupComponent.createObject(owner, { command: request, fromId: from, toId: to })
   }
 
   Component {
@@ -52,8 +53,8 @@ Item {
           let hits
           try {
             hits = lookup.fromId
-              ? Planner.identifyTrips(lookup.fromId, lookup.toId, new Planner.TripResponse(text).trips)
-              : new Search.StopSearchResponse(text).hits
+              ? Planner.identifyTrips(lookup.fromId, lookup.toId, Transit.api.readTrips(text))
+              : Transit.api.readHits(text)
           } catch (error) {
             lookup.result([], true)
             return
@@ -135,7 +136,7 @@ Item {
     atomicWrites: true
     onLoaded: {
       const saved = text().trim()
-      service.favoriteId = SL.migrateFavorite(saved)
+      service.favoriteId = Departures.migrateFavorite(saved)
       // Let FileView finish its read before starting a migration write.
       Qt.callLater(function() {
         service.favoriteReady = true
@@ -178,9 +179,8 @@ Item {
   function removeStop(stop) {
     const next = savedStops.filter(s => Search.stopKey(s) !== Search.stopKey(stop))
     const rows = Search.stopRows(stop, workers[stop.siteId]?.areas ?? [])
-    const origin = stop.area || stop.name.split(" (")[0]
     const keep = departureId && (rows.some(row => row.routeId === departureId)
-      || departureId.split("|")[0] === encodeURIComponent(origin))
+      || Transit.api.routeBelongsToStop(departureId, stop))
     saveStops(next, keep ? { stop: stop, route: departureId } : pinned)
   }
 
@@ -266,7 +266,7 @@ Item {
     Item {
       id: worker
       required property string siteId
-      readonly property string cachePath: service.cacheDir + (siteId === Search.stockholm
+      readonly property string cachePath: service.cacheDir + (siteId === Transit.api.primarySite
         ? "/departures.json" : "/departures-" + siteId + ".json")
       property bool failed: false
       property bool saving: false
@@ -282,15 +282,15 @@ Item {
 
       Process {
         id: request
-        command: new SL.DepartureRequest(worker.siteId).command()
+        command: Transit.api.getDepartures(worker.siteId)
         stdout: StdioCollector {
           waitForEnd: true
           onStreamFinished: {
             try {
-              const response = new SL.DepartureResponse(text)
+              const departures = Transit.api.readDepartures(text)
               worker.saving = true
               cache.setText(JSON.stringify({
-                fetchedAt: Date.now(), departures: response.departures
+                fetchedAt: Date.now(), departures: departures
               }))
             } catch (error) {
               worker.saving = false
@@ -330,8 +330,7 @@ Item {
             const age = Date.now() - snapshot.fetchedAt
             if (!Number.isFinite(snapshot.fetchedAt) || age < 0)
               throw new Error("Invalid cache timestamp")
-            const response = new SL.DepartureResponse(snapshot.departures)
-            const next = response.stopsByArea(snapshot.fetchedAt)
+            const next = Transit.api.getAreas(snapshot)
             if (JSON.stringify(next) !== JSON.stringify(worker.areas)) worker.areas = next
             worker.ready = true
             worker.stale = age > 45000
