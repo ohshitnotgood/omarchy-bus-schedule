@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
-import { DepartureResponse, matchesMode, barLabel } from "../core/Departures.mjs"
+import { DepartureResponse } from "../core/stockholm-sl/Departures.mjs"
+import { matchesMode, barLabel } from "../core/Departures.mjs"
 import { defaults, stopRows } from "../core/StopSearch.mjs"
 
 const train = {

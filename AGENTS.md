@@ -2,6 +2,39 @@
 
 Preserve the following behavior when changing the Omarchy plugin.
 
+## Transit providers
+
+Keep city-specific endpoints, request and response models, ID encoding, local
+time handling, mode mappings, labels, and default stops inside the provider.
+Stockholm SL lives in `core/stockholm-sl/`. The SL examples below describe that
+provider only. Keep polling, caching, favorites, and UI behavior shared.
+
+To add a city, implement the [provider contract](core/PROVIDERS.md) in
+`core/<city>/index.mjs` and change the provider import in `core/Api.mjs`.
+Only that file selects the active provider. Keep the plugin registration ID
+stable. Give each provider a unique `cacheName` and preserve existing providers'
+cache paths so their saved stops and favorites remain separate.
+
+- Use `createApi(provider)` in `core/Transit.mjs` to validate the adapter.
+  Shared code must use the selected API or shared helpers and avoid direct
+  imports from city folders.
+- Use `getPlaceId` and `getSiteId` for ID conversion. Pass site IDs to
+  `planTrip` so the adapter converts them exactly once.
+- Use `searchStops`, `getDepartures`, and `planTrip` to build commands for the
+  asynchronous service. Use `readHits`, `readDepartures`, `getAreas`, and
+  `readTrips` to translate responses and cached data into shared models.
+- Preserve the public class aliases in `core/Api.mjs` when changing adapters.
+
+| Provider exports | Public aliases |
+| --- | --- |
+| `SearchRequest`, `SearchResponse` | `StopSearchRequest`, `StopSearchResponse` |
+| `DeparturesRequest`, `DeparturesResponse` | `DepartureRequest`, `DepartureResponse` |
+| `JourneyRequest`, `JourneyResponse` | `TripRequest`, `TripResponse` |
+
+When changing the contract, update the provider guide, the SL adapter, and
+the [mock ferry provider](tests/provider.mjs) together. Run
+`node tests/provider.mjs` and the affected regression tests.
+
 ## Background fetching
 
 `core/Service.qml` owns one polling timer shared by all bar widgets across monitors.

@@ -1,7 +1,5 @@
 {
-  "label": "SL",
-  "tooltip": "Click to toggle the bus, metro and commuter rail timetable",
-  "title": "Stockholm SL",
+  "tooltip": "Click to toggle the timetable",
   "departures": "Departures",
   "planner": "Trip Planner",
   "fromLabel": "From",
@@ -13,7 +11,7 @@
   "planning": "Finding trips…",
   "planFailed": "Couldn’t load trips. Please try again.",
   "noTrips": "No trips found.",
-  "journeys": "Upcoming trips · Stockholm time",
+  "journeys": "Upcoming trips · %1 time",
   "refresh": "Refresh",
   "walk": "Walk",
   "platform": "Platform %1",
