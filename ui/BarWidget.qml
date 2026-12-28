@@ -172,7 +172,7 @@ BarWidget {
     popupOpen = false
   }
 
-  Translations {
+  Commons.Translations {
     id: strings
     directory: Qt.resolvedUrl("../i18n")
   }
@@ -496,7 +496,7 @@ BarWidget {
             active: root.popupOpen && root.searching
             traffic: root.traffic
             strings: root.translations
-            placeholder: strings.t("searchStops")
+            placeholder: root.translations.t("searchStops")
             onActiveChanged: if (!active) clear()
             onChosen: function(hit) {
               if (root.traffic.addStop(hit)) {

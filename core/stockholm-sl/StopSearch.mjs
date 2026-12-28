@@ -51,7 +51,7 @@ export class StopSearchResponse {
                     const decoded = decodePlaceId(row.placeId)
                     if (siteId && siteId !== decoded) continue
                     siteId = decoded
-                } catch (error) { continue }
+                } catch (_error) { continue }
             }
             if (typeof siteId !== "string" || !/^\d{16}$/.test(siteId) || seen.has(siteId)) continue
             const name = row.name.trim().replace(/[\r\n\t]+/g, " ")

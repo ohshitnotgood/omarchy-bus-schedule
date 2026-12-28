@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { createApi } from "../core/Transit.mjs"
-import { api, DepartureRequest, TripResponse, getPlaceId, getSiteId } from "../core/Api.mjs"
+import { DepartureRequest, TripResponse, getPlaceId, getSiteId } from "../core/Api.mjs"
 import * as sl from "../core/stockholm-sl/index.mjs"
 
 assert.equal(DepartureRequest, sl.DeparturesRequest)

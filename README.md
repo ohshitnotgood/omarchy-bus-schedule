@@ -74,10 +74,14 @@ The plugin uses `curl`. The install commands use `jq` to read the plugin ID from
   - `departures.json` — departures for the provider’s primary site.
   - `departures-<siteId>.json` — other sites.
 
-## Reload after edits
+## Development
+
+- Run `make lint` to check the plugin and tests. On Arch, install `make`, `deno`, and `qt6-declarative`. No Node.js dependencies are needed for linting.
+  - `make lint-js` runs `deno lint` on the JavaScript modules in `core/` and `tests/`.
+  - `make lint-qml` runs Qt’s `qmllint` against the installed Omarchy shell imports and checks plugin JavaScript for Qt syntax compatibility.
 
 - Symlinks share files instantly, but Omarchy’s watcher can miss changes. Run `omarchy-shell shell reloadPlugins`.
-- If old behavior persists or clicking the label does nothing, run `omarchy restart shell` to clear cached QML.
+- If old behavior persists or clicking the label does nothing, run `make reload` (equivalent to `omarchy restart shell`) to clear cached QML.
 
 ## Adapt to another city
 
