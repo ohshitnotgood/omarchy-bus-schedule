@@ -51,10 +51,11 @@ Live SL departures and trip planning for the Omarchy bar. Requires `curl`. No bu
 
 ## Favorites
 
-- Click ☆ on a departure or trip. One favorite across modes and monitors. A new choice replaces the old one. Click ★ to clear it and restore **SL**.
+- Click ☆ on a departure or **Mark trip as favorite** beside the Upcoming trips heading. Click the same control again to clear it.
+- One favorite is shared across modes and monitors. A new choice replaces the old one.
 - **Departure** follows the next service matching the stop, destination, transport type, track, and line. Only the next matching row is starred.
   - `T11 T-Centralen → Akalla · 2 mins`
-- **Trip** stars every option from A to B, including transfers. B to A is separate. The bar follows the earliest upcoming boarding across all lines.
+- **Trip** marks every option from A to B, including transfers. B to A is separate. The bar follows the earliest upcoming boarding across all lines.
   - `★ B527 Väsjöbacken → Sollentuna station · 2 mins`
 - The bar counts down to the first departure. Filters never hide the **Favorite** section.
 - If no match is available, the bar shows a placeholder and keeps your favorite saved.
