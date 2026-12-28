@@ -68,8 +68,9 @@ export class DepartureResponse {
         const earliest = new Map()
         for (const row of this.departures) {
             const type = row.transport.transportType
-            if (type !== "BUS" && type !== "METRO") continue
-            const mode = type === "BUS" ? "B" : "M"
+            const commuter = type === "TRAIN" && row.transport.transportSubType === "COMMUTER_RAIL"
+            if (type !== "BUS" && type !== "METRO" && !commuter) continue
+            const mode = commuter ? "J" : type === "BUS" ? "B" : "M"
             if (Array.isArray(row.deviations) &&
                 row.deviations.some(d => d && d.consequence === "CANCELLED")) continue
 
@@ -105,8 +106,12 @@ export class DepartureResponse {
     }
 }
 
+export function matchesMode(row, filter) {
+    return !filter || filter === row.mode || (filter === "M" && row.mode === "J")
+}
+
 export function barLabel(row, time) {
-    const prefix = row.mode === "M" ? "T" : "B"
+    const prefix = row.mode === "M" ? "T" : row.mode
     return (prefix + row.line + " " + row.destination + " · " + time)
         .replace(/</g, "‹").replace(/>/g, "›").replace(/[\r\n\t]+/g, " ")
 }

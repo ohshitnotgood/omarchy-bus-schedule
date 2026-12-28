@@ -5,7 +5,7 @@ Preserve the following behavior when changing the Omarchy plugin.
 ## Background fetching
 
 `Service.qml` owns one polling timer shared by all bar widgets across monitors.
-Use a shared worker per distinct SL site. The original Centralen and T-Centralen entries both use `9091001001001080`.
+Use a shared worker per distinct SL site. The original Centralen, T-Centralen and Stockholm City entries use `9091001001001080`.
 
 Fetch once when the cache directory is ready and every 5 seconds thereafter.
 Opening or closing a popup must leave the timer unchanged and must never
@@ -44,12 +44,13 @@ keep the `SL` bar label and hide the section.
 The service reads each cache on startup, on popup open, and after each write, including while closed. Keep network requests out of the widget. If the first snapshot
 is pending, show the loading state.
 
-Start each row with **B** for bus or **M** for metro, followed by the line number.
+Start each row with **B** for bus, **M** for metro or **J** for Pendeltåg, followed by the line number.
+Include Pendeltåg under Metros and in the combined view. Use J in the top bar too.
 Use `stopsByArea(snapshot.fetchedAt)` to derive the displayed departures. Preserve
 scroll positions by leaving the model untouched when the rows are unchanged.
 Show a warning if a refresh fails or the snapshot is older than 45 seconds
 when read. Keep available rows visible. Distinguish a failed load from a
-successful response with no upcoming buses or metros.
+successful response with no upcoming departures.
 
 ## Stop search
 

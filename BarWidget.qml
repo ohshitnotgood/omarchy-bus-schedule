@@ -90,7 +90,7 @@ BarWidget {
     for (const stop of traffic.savedStops) {
       const worker = traffic.workers[stop.siteId]
       const rows = Search.stopRows(stop, worker?.areas ?? [])
-      const filtered = modeFilter ? rows.filter(row => row.mode === modeFilter) : rows
+      const filtered = modeFilter ? rows.filter(row => SL.matchesMode(row, modeFilter)) : rows
       if (rows.length && !filtered.length) continue
       const status = worker?.failed || worker?.stale ? (rows.length ? "stale" : "failed")
         : !worker?.ready ? "loading" : !rows.length ? "empty" : ""
