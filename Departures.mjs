@@ -17,7 +17,7 @@ export class DepartureRequest {
 
 // SL's timestamps have no offset. Convert the current instant to Stockholm
 // wall time using EU summer time (last Sundays of March and October, 01 UTC).
-function stockholmWallTime(now) {
+export function stockholmWallTime(now) {
     const year = new Date(now).getUTCFullYear()
     function lastSunday(month) {
         const end = Date.UTC(year, month + 1, 0, 1)
@@ -46,10 +46,13 @@ function label(value, limit) {
 }
 
 export function migrateFavorite(id) {
+    if (!id || id.startsWith("departure:")) return id
+    // Earlier trip IDs included an encoded leg signature after the two sites.
+    if (id.startsWith("trip:")) return id.split("|", 2).join("|")
     const fields = id.split("|")
     // The old six-field ID stored a scheduled time after the origin.
     if (fields.length === 6) fields.splice(1, 1)
-    return fields.join("|")
+    return "departure:" + fields.join("|")
 }
 
 export class DepartureResponse {
@@ -110,8 +113,13 @@ export function matchesMode(row, filter) {
     return !filter || filter === row.mode || (filter === "M" && row.mode === "J")
 }
 
-export function barLabel(row, time) {
+export function barStop(name) {
+    const safe = (name || "—").replace(/</g, "‹").replace(/>/g, "›").replace(/[\r\n\t]+/g, " ")
+    return safe.length > 24 ? safe.slice(0, 23) + "…" : safe
+}
+
+export function barLabel(row, time, origin) {
     const prefix = row.mode === "M" ? "T" : row.mode
-    return (prefix + row.line + " " + row.destination + " · " + time)
-        .replace(/</g, "‹").replace(/>/g, "›").replace(/[\r\n\t]+/g, " ")
+    const from = origin ? barStop(origin) + " → " : ""
+    return prefix + barStop(row.line) + " " + from + barStop(row.destination) + " · " + time
 }

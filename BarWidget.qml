@@ -5,6 +5,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "StopSearch.mjs" as Search
 import "Departures.mjs" as SL
+import "TripPlanner.mjs" as Planner
 
 BarWidget {
   id: root
@@ -14,74 +15,15 @@ BarWidget {
 
   property bool popupOpen: false
   property bool searching: false
-  property var lookup: null
-  property var searchHits: []
-  property string searchStatus: ""
-
-  function resetSearch() {
-    debounce.stop()
-    searchTimeout.stop()
-    if (lookup) {
-      const previous = lookup
-      lookup = null
-      previous.running = false
-      previous.destroy()
-    }
-    searchHits = []
-    searchStatus = ""
-  }
-
-  onSearchingChanged: if (!searching) resetSearch()
-
-  Timer {
-    id: searchTimeout
-    interval: 5000
-    onTriggered: {
-      root.resetSearch()
-      root.searchStatus = "searchFailed"
-    }
-  }
-
-  Timer {
-    id: debounce
-    interval: 250
-    onTriggered: {
-      if (!root.searching || !root.popupOpen) return
-      const query = stopSearch.text.trim()
-      if (!query) return
-      try {
-        const job = root.traffic.lookupStop(root, query)
-        root.lookup = job
-        job.result.connect(function(hits, failed) {
-          if (job !== root.lookup) return
-          searchTimeout.stop()
-          root.lookup = null
-          job.destroy()
-          root.searchHits = hits
-          root.searchStatus = failed ? "searchFailed" : hits.length ? "" : "noStops"
-        })
-        searchTimeout.start()
-        job.running = true
-      } catch (error) {
-        root.resetSearch()
-        root.searchStatus = "searchFailed"
-      }
-    }
+  property bool planning: false
+  onPlanningChanged: {
+    searching = false
+    timetable.contentY = 0
   }
 
   readonly property var traffic: bar?.shell?.serviceFor(moduleName) ?? null
   readonly property bool full: traffic?.full ?? false
   onFullChanged: if (full) searching = false
-
-  function selectStop(index) {
-    if (!traffic?.canEdit || index < 0 || index >= searchHits.length) return
-    if (traffic.addStop(searchHits[index])) {
-      searching = false
-      modeFilter = ""
-    } else {
-      searchStatus = "duplicateStop"
-    }
-  }
 
   property string modeFilter: ""
   readonly property var visibleStops: {
@@ -105,7 +47,9 @@ BarWidget {
     return traffic.savedStops.length && !visibleStops.length ? "empty" : ""
   }
 
-  readonly property string favoriteId: traffic?.favoriteId ?? ""
+  readonly property string favoriteId: traffic?.departureId ?? ""
+  readonly property bool tripSelected: !!traffic?.tripEndpoints
+  readonly property var favoriteTrip: tripSelected ? traffic.favoriteTrip : null
   readonly property var favorite: {
     if (!favoriteId) return null
     for (const stop of traffic.sources) {
@@ -216,10 +160,12 @@ BarWidget {
         iconSize: Style.font.body
         tooltipText: widget.starLabel(selected)
         Accessible.name: tooltipText
-        onClicked: widget.traffic.saveFavorite(selected ? "" : departure.modelData.routeId)
+        onClicked: widget.traffic.saveFavorite(selected ? "" : "departure:" + departure.modelData.routeId)
       }
     }
   }
+
+  readonly property var translations: strings
 
   function close() {
     popupOpen = false
@@ -235,10 +181,16 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: {
+      if (root.tripSelected) {
+        if (!root.favoriteTrip) return strings.t("favoriteUnavailable")
+        const mins = Planner.minutesToBoard(root.favoriteTrip, root.traffic.nowMs)
+        const countdown = mins === null ? "—" : mins < 0 ? strings.t("departed") : root.timeLabel(mins)
+        return Planner.tripBarLabel(root.favoriteTrip, countdown) + (root.traffic.tripFailed ? " ⚠" : "")
+      }
       if (!root.favoriteId) return strings.t("label")
       if (!root.favorite) return strings.t("favoriteUnavailable")
       const row = root.favorite.row
-      return SL.barLabel(row, root.timeLabel(row.minutes))
+      return SL.barLabel(row, root.timeLabel(row.minutes), root.favorite.stop)
     }
     tooltipText: strings.t("tooltip")
     onPressed: function(mouseButton) {
@@ -247,17 +199,20 @@ BarWidget {
     }
   }
 
-  PopupCard {
+  KeyboardPanel {
     id: popup
     anchorItem: root
     bar: root.bar
     owner: root
     open: root.popupOpen
+    focusTarget: root.planning ? tripPlanner.focusTarget
+      : root.searching ? stopSearch.input : timetable
     contentWidth: popup.fittedContentWidth(Style.space(480))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
     Flickable {
       id: timetable
+      Keys.onEscapePressed: root.close()
       anchors.fill: parent
       acceptedButtons: Qt.NoButton
       interactive: contentHeight > height
@@ -290,104 +245,70 @@ BarWidget {
           spacing: Style.space(6)
 
           Repeater {
-            model: [
-              { mode: "", key: "allModes" },
-              { mode: "M", key: "metros" },
-              { mode: "B", key: "buses" }
-            ]
-
+            model: ["departures", "planner"]
             Button {
-              required property var modelData
+              required property int index
+              required property string modelData
               Layout.fillWidth: true
-              text: strings.t(modelData.key)
+              Layout.preferredWidth: 1
+              Layout.preferredHeight: Style.space(34)
+              fontSize: Style.font.body
+              text: strings.t(modelData)
+              selected: root.planning === (index === 1)
               bordered: true
-              selected: root.modeFilter === modelData.mode
-              onClicked: root.modeFilter = modelData.mode
+              onClicked: root.planning = index === 1
             }
           }
+        }
+
+        TripPlanner {
+          id: tripPlanner
+          width: parent.width
+          visible: root.planning
+          active: root.planning && root.popupOpen
+          traffic: root.traffic
+          strings: root.translations
         }
 
         Column {
-          visible: root.favoriteId !== ""
           width: parent.width
-          spacing: Style.space(6)
-
-          TimetableText {
-            text: strings.t("favorite")
-            font.bold: true
-            opacity: 0.75
-          }
-
-          Rectangle {
-            width: parent.width
-            height: 1
-            color: Commons.Color.popups.text
-            opacity: 0.18
-          }
-
-          TimetableText {
-            visible: !!root.favorite
-            x: Style.space(6)
-            text: root.favorite?.stop ?? ""
-            font.bold: true
-          }
-
-          Repeater {
-            model: root.favorite ? [root.favorite.row] : []
-            DepartureRow {
-              widget: root
-              x: Style.space(6)
-              width: column.width - Style.space(12)
-            }
-          }
-
+          visible: !root.planning
+          spacing: Style.space(12)
           RowLayout {
-            visible: !root.favorite
             width: parent.width
-            TimetableText {
-              Layout.fillWidth: true
-              text: strings.t("favoriteUnavailable")
-              wrapMode: Text.Wrap
-            }
-            Button {
-              iconText: "★"
-              selected: true
-              tooltipText: strings.t("removeFavorite")
-              Accessible.name: tooltipText
-              enabled: root.traffic?.favoriteReady ?? false
-              onClicked: root.traffic.saveFavorite("")
+            spacing: Style.space(6)
+
+            Repeater {
+              model: [
+                { mode: "", key: "allModes" },
+                { mode: "M", key: "metros" },
+                { mode: "B", key: "buses" }
+              ]
+
+              Button {
+                required property var modelData
+                Layout.fillWidth: true
+                text: strings.t(modelData.key)
+                fontSize: Style.font.body
+                verticalPadding: Style.space(5)
+                horizontalPadding: Style.space(6)
+                bordered: false
+                selected: root.modeFilter === modelData.mode
+                onClicked: root.modeFilter = modelData.mode
+              }
             }
           }
-        }
 
-        TimetableText {
-          text: strings.t("stops")
-          font.bold: true
-          opacity: 0.75
-        }
+          Column {
+            visible: root.favoriteId !== "" || root.tripSelected
+            width: parent.width
+            spacing: Style.space(6)
 
-        TimetableText {
-          visible: root.statusKey !== ""
-          text: visible ? strings.t(root.statusKey) : ""
-          width: parent.width
-          wrapMode: Text.Wrap
-        }
-
-        TimetableText {
-          visible: root.traffic?.favoriteFailed ?? false
-          text: strings.t("favoriteFailed")
-          width: parent.width
-          wrapMode: Text.Wrap
-        }
-
-        Repeater {
-          model: root.visibleStops
-
-          Item {
-            id: stop
-            required property var modelData
-            width: column.width
-            implicitHeight: stopContent.implicitHeight + Style.space(12)
+            TimetableText {
+              text: strings.t("favorite")
+              font.bold: true
+              opacity: 0.75
+            }
 
             Rectangle {
               width: parent.width
@@ -396,164 +317,186 @@ BarWidget {
               opacity: 0.18
             }
 
-            Column {
-              id: stopContent
-              anchors.centerIn: parent
-              width: parent.width - Style.space(12)
-              spacing: Style.space(6)
+            TimetableText {
+              visible: !!root.favorite
+              x: Style.space(6)
+              text: root.favorite?.stop ?? ""
+              font.bold: true
+            }
 
-              RowLayout {
-                width: parent.width
-                TimetableText {
-                  Layout.fillWidth: true
-                  text: stop.modelData.stop.name
-                  elide: Text.ElideRight
-                  font.bold: true
-                }
-                Button {
-                  iconText: "󰆴"
-                  tooltipText: strings.t("deleteStop")
-                  Accessible.name: tooltipText
-                  enabled: root.traffic?.canEdit ?? false
-                  onClicked: root.traffic.removeStop(stop.modelData.stop)
-                }
-              }
-
-              TimetableText {
-                visible: stop.modelData.status !== ""
-                text: visible ? strings.t(stop.modelData.status) : ""
-                width: parent.width
-                wrapMode: Text.Wrap
-              }
-
-              ListView {
-                id: departures
-                width: stopContent.width
-                height: Math.min(count, 7) * root.rowHeight
-                clip: true
-                interactive: count > 7
-                acceptedButtons: Qt.NoButton
-                boundsBehavior: Flickable.StopAtBounds
-                model: stop.modelData.departures
-
-                WheelScroll {
-                  flickable: departures
-                  enabled: departures.interactive
-                  stepHeight: root.rowHeight
-                }
-
-                delegate: DepartureRow {
-                  widget: root
-                  width: departures.width
-                }
+            Repeater {
+              model: root.favorite ? [root.favorite.row] : []
+              DepartureRow {
+                widget: root
+                x: Style.space(6)
+                width: column.width - Style.space(12)
               }
             }
-          }
-        }
 
-        TimetableText {
-          visible: root.full
-          text: strings.t("stopLimit")
-          width: parent.width
-          wrapMode: Text.Wrap
-          opacity: 0.75
-        }
-
-        Button {
-          width: parent.width
-          visible: !root.searching && !root.full
-          enabled: root.traffic?.canEdit ?? false
-          text: strings.t("addStop")
-          bordered: true
-          onClicked: {
-            root.searching = true
-            stopSearch.forceActiveFocus()
-          }
-        }
-
-        TextField {
-          id: stopSearch
-          width: parent.width
-          visible: root.searching
-          placeholderText: strings.t("searchStops")
-          maximumLength: 100
-          onAccepted: root.selectStop(matches.currentIndex)
-          Keys.onDownPressed: if (matches.count) matches.incrementCurrentIndex()
-          Keys.onUpPressed: if (matches.count) matches.decrementCurrentIndex()
-          onTextEdited: {
-            root.resetSearch()
-            if (text.trim()) {
-              root.searchStatus = "searching"
-              debounce.restart()
-            }
-          }
-          onVisibleChanged: if (!visible) clear()
-
-          Shortcut {
-            sequence: "Escape"
-            context: Qt.WindowShortcut
-            enabled: root.popupOpen && root.searching
-            onActivated: root.searching = false
-          }
-        }
-
-        TimetableText {
-          visible: root.searching && root.searchStatus !== ""
-          text: visible ? strings.t(root.searchStatus) : ""
-          width: parent.width
-          wrapMode: Text.Wrap
-        }
-
-        ListView {
-          id: matches
-          visible: root.searching && count > 0
-          width: parent.width
-          height: Math.min(count, 5) * hitHeight
-          readonly property int hitHeight: root.rowHeight + Style.space(8)
-          model: root.searchHits
-          clip: true
-          acceptedButtons: Qt.NoButton
-          boundsBehavior: Flickable.StopAtBounds
-          onCountChanged: {
-            currentIndex = count ? 0 : -1
-            positionViewAtBeginning()
-          }
-
-          WheelScroll {
-            flickable: matches
-            enabled: matches.count > 5
-            stepHeight: matches.hitHeight
-          }
-
-          delegate: Item {
-            id: hit
-            required property int index
-            required property var modelData
-            width: matches.width
-            height: matches.hitHeight
-            Rectangle {
-              anchors.fill: parent
-              radius: Style.space(4)
-              color: Commons.Color.accent
-              opacity: hit.ListView.isCurrentItem ? 0.22 : 0
+            Repeater {
+              model: root.favoriteTrip ? [root.favoriteTrip] : []
+              TripCard {
+                width: column.width
+                traffic: root.traffic
+                strings: root.translations
+              }
             }
 
             TimetableText {
-              anchors.fill: parent
-              anchors.margins: Style.space(4)
-              verticalAlignment: Text.AlignVCenter
-              elide: Text.ElideRight
-              text: hit.modelData.name
+              visible: root.tripSelected && root.traffic.tripFailed
+              text: strings.t("tripRefreshFailed")
+              width: parent.width
+              wrapMode: Text.Wrap
             }
 
-            MouseArea {
-              id: hitMouse
-              anchors.fill: parent
-              hoverEnabled: true
-              cursorShape: Qt.PointingHandCursor
-              onPositionChanged: matches.currentIndex = hit.index
-              onClicked: root.selectStop(hit.index)
+            RowLayout {
+              visible: !root.favorite && !root.favoriteTrip
+              width: parent.width
+              TimetableText {
+                Layout.fillWidth: true
+                text: strings.t("favoriteUnavailable")
+                wrapMode: Text.Wrap
+              }
+              Button {
+                iconText: "★"
+                selected: true
+                tooltipText: strings.t("removeFavorite")
+                Accessible.name: tooltipText
+                enabled: root.traffic?.favoriteReady ?? false
+                onClicked: root.traffic.saveFavorite("")
+              }
             }
+          }
+
+          TimetableText {
+            text: strings.t("stops")
+            font.bold: true
+            opacity: 0.75
+          }
+
+          TimetableText {
+            visible: root.statusKey !== ""
+            text: visible ? strings.t(root.statusKey) : ""
+            width: parent.width
+            wrapMode: Text.Wrap
+          }
+
+          TimetableText {
+            visible: root.traffic?.favoriteFailed ?? false
+            text: strings.t("favoriteFailed")
+            width: parent.width
+            wrapMode: Text.Wrap
+          }
+
+          Repeater {
+            model: root.planning ? [] : root.visibleStops
+
+            Item {
+              id: stop
+              required property var modelData
+              width: column.width
+              implicitHeight: stopContent.implicitHeight + Style.space(12)
+
+              Rectangle {
+                width: parent.width
+                height: 1
+                color: Commons.Color.popups.text
+                opacity: 0.18
+              }
+
+              Column {
+                id: stopContent
+                anchors.centerIn: parent
+                width: parent.width - Style.space(12)
+                spacing: Style.space(6)
+
+                RowLayout {
+                  width: parent.width
+                  TimetableText {
+                    Layout.fillWidth: true
+                    text: stop.modelData.stop.name
+                    elide: Text.ElideRight
+                    font.bold: true
+                  }
+                  Button {
+                    iconText: "󰆴"
+                    tooltipText: strings.t("deleteStop")
+                    Accessible.name: tooltipText
+                    enabled: root.traffic?.canEdit ?? false
+                    onClicked: root.traffic.removeStop(stop.modelData.stop)
+                  }
+                }
+
+                TimetableText {
+                  visible: stop.modelData.status !== ""
+                  text: visible ? strings.t(stop.modelData.status) : ""
+                  width: parent.width
+                  wrapMode: Text.Wrap
+                }
+
+                ListView {
+                  id: departures
+                  width: stopContent.width
+                  height: Math.min(count, 7) * root.rowHeight
+                  clip: true
+                  interactive: count > 7
+                  acceptedButtons: Qt.NoButton
+                  boundsBehavior: Flickable.StopAtBounds
+                  model: stop.modelData.departures
+
+                  WheelScroll {
+                    flickable: departures
+                    enabled: departures.interactive
+                    stepHeight: root.rowHeight
+                  }
+
+                  delegate: DepartureRow {
+                    widget: root
+                    width: departures.width
+                  }
+                }
+              }
+            }
+          }
+
+          TimetableText {
+            visible: root.full
+            text: strings.t("stopLimit")
+            width: parent.width
+            wrapMode: Text.Wrap
+            opacity: 0.75
+          }
+
+          Button {
+            width: parent.width
+            visible: !root.searching && !root.full
+            enabled: root.traffic?.canEdit ?? false
+            text: strings.t("addStop")
+            bordered: true
+            onClicked: {
+              root.searching = true
+              stopSearch.focusInput()
+            }
+          }
+
+          StopField {
+            id: stopSearch
+            width: parent.width
+            visible: root.searching
+            active: root.popupOpen && root.searching
+            traffic: root.traffic
+            strings: root.translations
+            placeholder: strings.t("searchStops")
+            onActiveChanged: if (!active) clear()
+            onChosen: function(hit) {
+              if (root.traffic.addStop(hit)) {
+                root.searching = false
+                root.modeFilter = ""
+              } else {
+                searchStatus = "duplicateStop"
+              }
+            }
+            onCancelled: root.searching = false
           }
         }
       }

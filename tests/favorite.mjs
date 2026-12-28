@@ -2,8 +2,10 @@ import assert from "node:assert/strict"
 import { DepartureResponse, migrateFavorite } from "../Departures.mjs"
 
 const id = "Centralen|Hornsberg|BUS|K|65"
-assert.equal(migrateFavorite("Centralen|2026-12-27T15%3A00|Hornsberg|BUS|K|65"), id)
-assert.equal(migrateFavorite(id), id)
+assert.equal(migrateFavorite("Centralen|2026-12-27T15%3A00|Hornsberg|BUS|K|65"), "departure:" + id)
+assert.equal(migrateFavorite(id), "departure:" + id)
+assert.equal(migrateFavorite("departure:" + id), "departure:" + id)
+assert.equal(migrateFavorite(""), "")
 
 function trip(minutes) {
     return {
