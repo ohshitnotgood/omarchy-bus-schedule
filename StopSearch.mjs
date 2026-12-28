@@ -1,3 +1,24 @@
+// Stop-only place IDs encode the ASCII digits, including any leading zeroes.
+function asciiBuffer(text) {
+    const bytes = new Uint8Array(text.length)
+    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i)
+    return bytes.buffer
+}
+
+export function encodePlaceId(siteId) {
+    if (typeof siteId !== "string" || !/^\d{16}$/.test(siteId))
+        throw new Error("Invalid site ID")
+    return typeof Qt !== "undefined" ? String(Qt.btoa(asciiBuffer(siteId))) : btoa(siteId)
+}
+
+export function decodePlaceId(placeId) {
+    if (typeof placeId !== "string" || !/^[A-Za-z0-9+/]{22}==$/.test(placeId))
+        throw new Error("Invalid place ID")
+    const siteId = typeof Qt !== "undefined" ? String(Qt.atob(asciiBuffer(placeId))) : atob(placeId)
+    if (encodePlaceId(siteId) !== placeId) throw new Error("Invalid stop encoding")
+    return siteId
+}
+
 export class StopSearchRequest {
     constructor(query) {
         const term = query.trim()
@@ -22,13 +43,21 @@ export class StopSearchResponse {
         this.hits = []
         const seen = new Set()
         for (const row of rows) {
-            if (!row || row.locationType !== "SITE" || typeof row.siteId !== "string"
-                || !/^\d{16}$/.test(row.siteId) || seen.has(row.siteId)
+            if (!row || row.locationType !== "SITE"
                 || typeof row.name !== "string" || row.name.length > 120) continue
+            let siteId = row.siteId
+            if (row.placeId) {
+                try {
+                    const decoded = decodePlaceId(row.placeId)
+                    if (siteId && siteId !== decoded) continue
+                    siteId = decoded
+                } catch (error) { continue }
+            }
+            if (typeof siteId !== "string" || !/^\d{16}$/.test(siteId) || seen.has(siteId)) continue
             const name = row.name.trim().replace(/[\r\n\t]+/g, " ")
             if (!name) continue
-            seen.add(row.siteId)
-            this.hits.push({ siteId: row.siteId, name })
+            seen.add(siteId)
+            this.hits.push({ siteId, name })
             if (this.hits.length === 10) break
         }
     }

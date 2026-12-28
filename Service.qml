@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "Departures.mjs" as SL
 import "StopSearch.mjs" as Search
+import "TripPlanner.mjs" as Planner
 
 // Omarchy creates one service for all instances of the bar widget.
 Item {
@@ -20,7 +21,7 @@ Item {
   readonly property bool canEdit: stopsReady && !pendingStops
   readonly property bool full: savedStops.length >= Search.maxStops
   readonly property var sources: {
-    if (pinned && pinned.route === favoriteId &&
+    if (pinned && pinned.route === departureId &&
         !savedStops.some(s => Search.stopKey(s) === Search.stopKey(pinned.stop)))
       return savedStops.concat(pinned.stop)
     return savedStops
@@ -33,17 +34,26 @@ Item {
     return lookupComponent.createObject(owner, { command: request.command() })
   }
 
+  function planTrip(owner, from, to) {
+    const request = new Planner.TripRequest(from, to)
+    return lookupComponent.createObject(owner, { command: request.command(), fromId: from, toId: to })
+  }
+
   Component {
     id: lookupComponent
     Process {
       id: lookup
+      property string fromId: ""
+      property string toId: ""
       signal result(var hits, bool failed)
       stdout: StdioCollector {
         waitForEnd: true
         onStreamFinished: {
           let hits
           try {
-            hits = new Search.StopSearchResponse(text).hits
+            hits = lookup.fromId
+              ? Planner.identifyTrips(lookup.fromId, lookup.toId, new Planner.TripResponse(text).trips)
+              : new Search.StopSearchResponse(text).hits
           } catch (error) {
             lookup.result([], true)
             return
@@ -59,11 +69,63 @@ Item {
   property bool favoriteReady: false
   property bool favoriteFailed: false
 
-  function saveFavorite(routeId) {
+  readonly property string departureId: favoriteId.startsWith("departure:") ? favoriteId.slice(10) : ""
+  readonly property var tripEndpoints: Planner.favoriteEndpoints(favoriteId)
+  property var tripOptions: []
+  property double nowMs: Date.now()
+  readonly property var favoriteTrip: tripEndpoints ? Planner.matchTrip(tripOptions, favoriteId, nowMs) : null
+  property var pendingTrips: null
+  property var tripJob: null
+  property bool tripFailed: false
+
+  function saveFavorite(id, trips = null) {
     if (!favoriteReady) return
     favoriteReady = false
-    pendingFavorite = routeId
-    favoriteFile.setText(pendingFavorite)
+    pendingFavorite = id
+    pendingTrips = trips
+    favoriteFile.setText(id)
+  }
+
+  function cancelTripJob() {
+    tripTimeout.stop()
+    if (!tripJob) return
+    const old = tripJob
+    tripJob = null
+    old.running = false
+    old.destroy()
+  }
+
+  function refreshTrip() {
+    if (!tripEndpoints || tripJob) return
+    const id = favoriteId
+    try {
+      const job = planTrip(service, tripEndpoints.from, tripEndpoints.to)
+      tripJob = job
+      job.result.connect(function(trips, failed) {
+        if (service.tripJob !== job) return
+        tripTimeout.stop()
+        service.tripJob = null
+        job.destroy()
+        if (service.favoriteId !== id) return
+        service.tripFailed = failed
+        service.nowMs = Date.now()
+        if (!failed) service.tripOptions = trips
+      })
+      tripTimeout.start()
+      job.running = true
+    } catch (error) {
+      cancelTripJob()
+      tripFailed = true
+    }
+  }
+
+  Timer {
+    id: tripTimeout
+    interval: 9000
+    onTriggered: {
+      service.cancelTripJob()
+      service.tripFailed = true
+    }
   }
 
   FileView {
@@ -74,12 +136,22 @@ Item {
     onLoaded: {
       const saved = text().trim()
       service.favoriteId = SL.migrateFavorite(saved)
-      service.favoriteReady = true
-      if (saved !== service.favoriteId) service.saveFavorite(service.favoriteId)
+      // Let FileView finish its read before starting a migration write.
+      Qt.callLater(function() {
+        service.favoriteReady = true
+        if (saved !== service.favoriteId) service.saveFavorite(service.favoriteId)
+        else if (service.tripEndpoints) service.refreshTrip()
+      })
     }
     onLoadFailed: service.favoriteReady = true
     onSaved: {
+      service.cancelTripJob()
+      service.tripFailed = false
+      service.nowMs = Date.now()
+      service.tripOptions = service.pendingTrips || []
+      service.pendingTrips = null
       service.favoriteId = service.pendingFavorite
+      if (service.tripEndpoints && !service.tripOptions.length) service.refreshTrip()
       service.favoriteFailed = false
       service.favoriteReady = true
     }
@@ -107,9 +179,9 @@ Item {
     const next = savedStops.filter(s => Search.stopKey(s) !== Search.stopKey(stop))
     const rows = Search.stopRows(stop, workers[stop.siteId]?.areas ?? [])
     const origin = stop.area || stop.name.split(" (")[0]
-    const keep = favoriteId && (rows.some(row => row.routeId === favoriteId)
-      || favoriteId.split("|")[0] === encodeURIComponent(origin))
-    saveStops(next, keep ? { stop: stop, route: favoriteId } : pinned)
+    const keep = departureId && (rows.some(row => row.routeId === departureId)
+      || departureId.split("|")[0] === encodeURIComponent(origin))
+    saveStops(next, keep ? { stop: stop, route: departureId } : pinned)
   }
 
   FileView {
@@ -166,7 +238,9 @@ Item {
     interval: 5000
     repeat: true
     onTriggered: {
+      service.nowMs = Date.now()
       for (const id in service.workers) service.workers[id].fetch()
+      service.refreshTrip()
     }
   }
 

@@ -24,17 +24,23 @@ Use `departures-<siteId>.json` alongside it for other sites. Use `~/.cache` when
 - Reload the site cache after each successful write. On failure, retain the last
   good snapshot and let the next scheduled cycle retry.
 
-## Favorite route
+## Favorite departure or trip
 
 Keep a single favorite in the shared service. Write only its ID to the
 extensionless `favorite` file beside `departures.json`. Clearing the star
 writes an empty file. Polling and filtering must leave this file untouched.
-Use the departure stop, destination, transport type, track, and line as the route ID.
+Prefix the ID with `departure:` or `trip:` and preserve existing unprefixed IDs through migration.
+For trips, store only the ordered pair of origin and destination site IDs.
+Star every matching card and follow the earliest upcoming boarding across all lines.
+Show the starting stop and destination in the bar for both favorite types.
+Refresh the saved pair on the shared timer. Cancel outstanding work on replacement or removal.
+
+For departures, use the departure stop, destination, transport type, track, and line as the route ID.
 Exclude timestamps and journey numbers. Keep repeated trips visible and star
 only the earliest matching departure.
 
 Resolve the favorite against all cached departures before applying quick filters.
-Show the line, destination, and time in the bar (`T11 Akalla · 2 mins`, B for buses) and a single non-scrolling row above the
+Show the line, destination, and time in the bar (`T11 T-Centralen → Akalla · 2 mins`, B for buses) and a single non-scrolling row above the
 stop lists. If the saved route is absent, show “favorite route not available
 at the moment” in both places and allow the user to clear it. With no favorite,
 keep the `SL` bar label and hide the section.
@@ -61,3 +67,12 @@ Only the latest query may update the results. Keep stop names in plain text.
 Persist up to five regular stops in `stops.json`. Enter adds the highlighted
 result. Keep the limit independent of filters and exclude the favorite.
 Deleting a regular stop must not clear the favorite or interrupt its updates.
+
+## Trip Planner
+
+Use the shared stop-only search field for both endpoints. Keep selected stops
+in memory for the shell session, separate from the saved departure list.
+Send a planner POST when both stops are selected. Cancel stale work on edits
+or dismissal. Only an explicit star action changes the favorite. Keep departure polling independent.
+Use Base64-encoded site IDs for both place IDs. Display Stockholm times,
+preferring real-time predictions over scheduled times.
