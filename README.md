@@ -1,13 +1,16 @@
-# Stockholm Traffic
+# omarchy-bus-schedule
 
-Live SL departures and trip planning for the Omarchy bar. Requires `curl`. No build step.
+Live transit departures and trip planning for the Omarchy bar. The active provider sets the bar label, transport modes, and local time zone.
+
+The plugin uses `curl`. The install commands use `jq` to read the plugin ID from the manifest. No build step is required.
 
 ## Install
 
 - Set the install path from the repository root.
 
   ```sh
-  plugin_dir="$HOME/.config/omarchy/plugins/ohshitnotgood.stockholm-traffic"
+  plugin_id="$(jq -r '.id' manifest.json)"
+  plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
   mkdir -p ~/.config/omarchy/plugins
   ```
 
@@ -29,13 +32,13 @@ Live SL departures and trip planning for the Omarchy bar. Requires `curl`. No bu
 
   ```sh
   omarchy-shell shell reloadPlugins
-  omarchy bar put ohshitnotgood.stockholm-traffic --section right
+  omarchy bar put "$plugin_id" --section right
   ```
 
 ## Departures
 
-- Click **SL** or your favorite in the bar. Click again or outside to close.
-- Filter buses **B**, metros **M**, and Pendeltåg **J**. **Metros** includes Pendeltåg.
+- Click the provider label or your favorite in the bar. Click again or outside to close.
+- Use the filters to narrow departures by transport mode. The default provider groups commuter trains **J** with metros **M** and lists buses **B** separately.
 - Click **Add stop** and type a name. Up to ten matches appear after a 250 ms pause.
 - Click a match or use ↑/↓ and Enter. Escape cancels.
 - Save up to five stops. Each list shows up to seven departures at once. Scroll for more.
@@ -45,8 +48,8 @@ Live SL departures and trip planning for the Omarchy bar. Requires `curl`. No bu
 
 - Search **From** and **To** by stop name. Addresses aren’t supported.
 - Select both stops to load trips automatically. Click **Refresh** for new options.
-- Read each card as `09:45 → 10:00 (15 mins)` in Stockholm time. Each leg appears below.
-- The right-hand countdown shows when the first vehicle reaches your stop. If SL omits arrival time, it uses departure time. Live predictions take priority.
+- Read each card as `09:45 → 10:00 (15 mins)` in the provider’s local time. Each leg appears below.
+- The right-hand countdown shows when the first vehicle reaches your stop. If the provider omits arrival time, it uses departure time. Live predictions take priority.
 - Selections last until the shell restarts. Reopening refreshes results.
 
 ## Favorites
@@ -62,13 +65,13 @@ Live SL departures and trip planning for the Omarchy bar. Requires `curl`. No bu
 
 ## Background updates and storage
 
-- One service polls SL at startup and every five seconds, even when closed. It requests each site once per cycle, plus both endpoints of any starred trip. Disable the plugin to stop polling.
+- One service polls the active provider at startup and every five seconds, even when closed. It requests each site once per cycle, plus both endpoints of any starred trip. Disable the plugin to stop polling.
 - Opening **Departures** reads the cache. Requests for the same site never overlap and time out after four seconds.
 - Writes are atomic. Failed refreshes keep the last good data. Warnings flag failures and departure snapshots over 45 seconds old.
-- Find local files in `$XDG_CACHE_HOME/omarchy/stockholm-traffic`, normally `~/.cache/omarchy/stockholm-traffic`.
+- Each provider stores its files in `$XDG_CACHE_HOME/omarchy/<cacheName>/`. If `XDG_CACHE_HOME` is unset or empty, the base directory defaults to `~/.cache`. Find `cacheName` in the provider module imported by [core/Api.mjs](core/Api.mjs).
   - `stops.json` — saved stops.
   - `favorite` — one timestamp-free ID prefixed with `departure:` or `trip:`. Older IDs migrate automatically.
-  - `departures.json` — shared by Centralen, T-Centralen, and Stockholm City.
+  - `departures.json` — departures for the provider’s primary site.
   - `departures-<siteId>.json` — other sites.
 
 ## Reload after edits
@@ -78,7 +81,7 @@ Live SL departures and trip planning for the Omarchy bar. Requires `curl`. No bu
 
 ## Adapt to another city
 
-- Create `core/<city>/index.mjs` using the [provider contract](core/PROVIDERS.md). See the [SL adapter](core/stockholm-sl/index.mjs) and [mock ferry provider](tests/provider.mjs).
+- Create `core/<city>/index.mjs` using the [provider contract](core/PROVIDERS.md). See the [mock ferry provider](tests/provider.mjs) for an offline example.
 - Map your API’s stop IDs, searches, departures, trips, local time, and transport modes to the shared models. Choose a unique cache name.
 - Switch the provider import in `core/Api.mjs`. The UI, polling, caching, and favorites stay shared.
 - Run `node tests/provider.mjs` and reload the plugin.
