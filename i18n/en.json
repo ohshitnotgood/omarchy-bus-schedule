@@ -27,6 +27,8 @@
   "stopSaveFailed": "Couldn’t save the stop list. Please try again.",
   "favorite": "Favorite",
   "favoriteUnavailable": "favorite route not available at the moment",
+  "markTrip": "Mark trip as favorite",
+  "tripMarked": "Unfavorite",
   "setFavorite": "Set as favorite",
   "removeFavorite": "Remove favorite",
   "tripRefreshFailed": "Couldn’t refresh the favorite trip.",

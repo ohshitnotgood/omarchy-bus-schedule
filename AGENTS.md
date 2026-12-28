@@ -60,11 +60,12 @@ Use `departures-<siteId>.json` alongside it for other sites. Use `~/.cache` when
 ## Favorite departure or trip
 
 Keep a single favorite in the shared service. Write only its ID to the
-extensionless `favorite` file beside `departures.json`. Clearing the star
+extensionless `favorite` file beside `departures.json`. Clearing the favorite
 writes an empty file. Polling and filtering must leave this file untouched.
 Prefix the ID with `departure:` or `trip:` and preserve existing unprefixed IDs through migration.
 For trips, store only the ordered pair of origin and destination site IDs.
-Star every matching card and follow the earliest upcoming boarding across all lines.
+Use one favorite link beside the Upcoming trips heading for the whole route.
+Keep favorite controls off individual trip cards. Follow the earliest upcoming boarding across all lines.
 Show the starting stop and destination in the bar for both favorite types.
 Refresh the saved pair on the shared timer. Cancel outstanding work on replacement or removal.
 
@@ -106,6 +107,6 @@ Deleting a regular stop must not clear the favorite or interrupt its updates.
 Use the shared stop-only search field for both endpoints. Keep selected stops
 in memory for the shell session, separate from the saved departure list.
 Send a planner POST when both stops are selected. Cancel stale work on edits
-or dismissal. Only an explicit star action changes the favorite. Keep departure polling independent.
+or dismissal. Only an explicit favorite action changes the favorite. Keep departure polling independent.
 Use Base64-encoded site IDs for both place IDs. Display Stockholm times,
 preferring real-time predictions over scheduled times.

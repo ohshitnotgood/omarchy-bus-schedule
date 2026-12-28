@@ -301,10 +301,22 @@ BarWidget {
             width: parent.width
             spacing: Style.space(6)
 
-            TimetableText {
-              text: strings.t("favorite")
-              font.bold: true
-              opacity: 0.75
+            RowLayout {
+              width: parent.width
+              TimetableText {
+                Layout.fillWidth: true
+                text: strings.t("favorite")
+                font.bold: true
+                opacity: 0.75
+              }
+              Button {
+                visible: !!root.favoriteTrip
+                text: strings.t("removeFavorite")
+                fontSize: Style.font.caption
+                verticalPadding: Style.space(2)
+                enabled: !!root.traffic?.favoriteReady
+                onClicked: root.traffic.saveFavorite("")
+              }
             }
 
             Rectangle {
@@ -355,7 +367,8 @@ BarWidget {
                 wrapMode: Text.Wrap
               }
               Button {
-                iconText: "★"
+                iconText: root.tripSelected ? "" : "★"
+                text: root.tripSelected ? strings.t("removeFavorite") : ""
                 selected: true
                 tooltipText: strings.t("removeFavorite")
                 Accessible.name: tooltipText

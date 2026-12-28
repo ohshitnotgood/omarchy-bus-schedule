@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -14,6 +15,7 @@ Column {
   readonly property Item focusTarget: currentField.input
   property var request: null
   property var trips: []
+  readonly property string routeId: trips.length ? trips[0].id : ""
   property string status: ""
   spacing: Style.space(10)
 
@@ -162,9 +164,36 @@ Column {
       font.pixelSize: Style.font.caption
       opacity: 0.8
     }
+    Controls.Button {
+      id: favoriteLink
+      readonly property bool marked: planner.traffic?.favoriteId === planner.routeId
+      visible: planner.routeId !== ""
+      enabled: !!planner.traffic?.favoriteReady
+      text: planner.strings.t(marked ? "tripMarked" : "markTrip")
+      padding: 0
+      verticalPadding: Style.space(4)
+      background: null
+      contentItem: LabelText {
+        text: favoriteLink.text
+        font.pixelSize: Style.font.caption
+        font.underline: true
+        color: Commons.Color.accent
+        opacity: favoriteLink.hovered || favoriteLink.visualFocus ? 1 : 0.85
+      }
+      HoverHandler { cursorShape: Qt.PointingHandCursor }
+      Controls.ToolTip.visible: hovered && marked
+      Controls.ToolTip.text: planner.strings.t("removeFavorite")
+      onClicked: {
+        if (marked) planner.traffic.saveFavorite("")
+        else planner.traffic.saveFavorite(planner.routeId, planner.trips)
+      }
+    }
     Button {
       visible: planner.status !== "planning" && planner.status !== "sameStop"
+      Layout.minimumWidth: implicitWidth
       text: planner.strings.t("refresh")
+      Accessible.name: text
+      horizontalPadding: Style.space(4)
       fontSize: Style.font.caption
       verticalPadding: Style.space(3)
       onClicked: planner.plan()
@@ -179,7 +208,6 @@ Column {
   Repeater {
     model: planner.trips
     delegate: TripCard {
-      options: planner.trips
       width: planner.width
       traffic: planner.traffic
       strings: planner.strings
