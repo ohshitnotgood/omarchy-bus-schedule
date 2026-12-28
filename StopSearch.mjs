@@ -37,9 +37,9 @@ export class StopSearchResponse {
 export const stockholm = "9091001001001080"
 export const maxStops = 5
 
-// The original Stockholm lookup supplies two independently removable areas.
+// The original Stockholm lookup supplies three independently removable areas.
 export function defaults() {
-    return ["Centralen", "T-Centralen"].map(name => ({ siteId: stockholm, name, area: name }))
+    return ["Centralen", "T-Centralen", "Stockholm City"].map(name => ({ siteId: stockholm, name, area: name }))
 }
 
 function validStop(stop) {

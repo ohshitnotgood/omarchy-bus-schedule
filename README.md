@@ -20,7 +20,7 @@ The extensionless `favorite` file beside `departures.json` holds one route ID, o
 
 While the plugin is enabled, one shared service uses `curl` to fetch each distinct SL site at startup and every 5 seconds, whether the popup is open or closed. Disable the plugin to stop background requests.
 
-The cache directory is `$XDG_CACHE_HOME/omarchy/stockholm-traffic` (normally under `~/.cache`). Centralen and T-Centralen share the original `departures.json`. Other sites use `departures-<siteId>.json`. Each successful response atomically replaces its own snapshot. Opening the popup reads this file without sending a request. The widget reloads it after each successful write and groups buses (**B**) and metros (**M**) by stop area, excluding cancelled trips. Failed requests leave the previous file intact.
+The cache directory is `$XDG_CACHE_HOME/omarchy/stockholm-traffic` (normally under `~/.cache`). Centralen, T-Centralen and Stockholm City share the original `departures.json`. Other sites use `departures-<siteId>.json`. Each successful response atomically replaces its own snapshot. Opening the popup reads this file without sending a request. The widget reloads it after each successful write and groups buses (**B**), metros (**M**) and Pendeltåg (**J**) by stop area, excluding cancelled trips. The **Metros** filter includes Pendeltåg. Failed requests leave the previous file intact.
 
 Requests time out after 4 seconds and never overlap for the same site. Times reflect the last successful fetch. The popup flags cached times after a failed refresh or when it reads a snapshot older than 45 seconds.
 
