@@ -73,6 +73,9 @@ the response cannot be parsed, or there are no usable results. A second valid
 empty result shows the usual no-results message. Closing a search or planner
 cancels its pending retry.
 
+Run `make logs` to open the active provider’s log folder in your file manager.
+This uses `deno` and `xdg-open` and creates the folder if it doesn’t exist yet.
+
 Network errors, missing response bodies, and parsing failures go to
 `$XDG_STATE_HOME/omarchy/<cacheName>/logs/errors.log`. The default base directory
 is `~/.local/state`. Entries include the time, operation, applicable site IDs,
