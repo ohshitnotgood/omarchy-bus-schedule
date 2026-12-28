@@ -6,34 +6,26 @@ The plugin uses `curl`. The install commands use `jq` to read the plugin ID from
 
 ## Install
 
-- Set the install path from the repository root.
+Run `make install` from the repository root. It links this checkout into
+`~/.config/omarchy/plugins/`, reloads plugins, and adds the widget to the right
+side of the bar. Existing widget positions are preserved.
 
-  ```sh
-  plugin_id="$(jq -r '.id' manifest.json)"
-  plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
-  mkdir -p ~/.config/omarchy/plugins
-  ```
+Keep the checkout in place. If you move it, rerun `make install` to repair the
+broken link. The command leaves existing copies and links to other checkouts alone.
 
-- **Choose one method** in the same terminal.
-  - **Symlink (recommended for development).** Edit your project directly. No copying or rebuilding. Keep the checkout in place.
+### Standalone copy
 
-    ```sh
-    ln -sT "$PWD" "$plugin_dir"
-    ```
+To run independently of the checkout, use these commands instead. Use an empty
+destination for the first install and recopy after edits.
 
-  - **Standalone copy.** Runs independently of your checkout. Recopy after edits.
-
-    ```sh
-    mkdir -p "$plugin_dir"
-    cp -r manifest.json core ui i18n "$plugin_dir/"
-    ```
-
-- Reload plugins and add the widget to the right side of the bar.
-
-  ```sh
-  omarchy-shell shell reloadPlugins
-  omarchy bar put "$plugin_id" --section right
-  ```
+```sh
+plugin_id="$(jq -r '.id' manifest.json)"
+plugin_dir="$HOME/.config/omarchy/plugins/$plugin_id"
+mkdir -p "$plugin_dir"
+cp -r manifest.json core ui i18n "$plugin_dir/"
+omarchy-shell shell reloadPlugins
+omarchy bar put "$plugin_id" --section right
+```
 
 ## Departures
 
@@ -65,8 +57,8 @@ The plugin uses `curl`. The install commands use `jq` to read the plugin ID from
 
 ## Background updates and storage
 
-- One service polls the active provider at startup and every five seconds, even when closed. It requests each site once per cycle, plus both endpoints of any starred trip. Disable the plugin to stop polling.
-- Opening **Departures** reads the cache. Requests for the same site never overlap and time out after four seconds.
+- One service polls the active provider at startup and every five seconds, even when closed. Stops at the same site share a request. The service also refreshes any starred trip. Disable the plugin to stop polling.
+- Opening **Departures** reads the cache. Requests for the same site never overlap. Each departure attempt times out after four seconds.
 - Writes are atomic. Failed refreshes keep the last good data. Warnings flag failures and departure snapshots over 45 seconds old.
 - Each provider stores its files in `$XDG_CACHE_HOME/omarchy/<cacheName>/`. If `XDG_CACHE_HOME` is unset or empty, the base directory defaults to `~/.cache`. Find `cacheName` in the provider module imported by [core/Api.mjs](core/Api.mjs).
   - `stops.json` — saved stops.
@@ -74,12 +66,26 @@ The plugin uses `curl`. The install commands use `jq` to read the plugin ID from
   - `departures.json` — departures for the provider’s primary site.
   - `departures-<siteId>.json` — other sites.
 
+## Retries and error logs
+
+Departures, stop searches, and trips retry once after 300 ms if the request fails,
+the response cannot be parsed, or there are no usable results. A second valid
+empty result shows the usual no-results message. Closing a search or planner
+cancels its pending retry.
+
+Network errors, missing response bodies, and parsing failures go to
+`$XDG_STATE_HOME/omarchy/<cacheName>/logs/errors.log`. The default base directory
+is `~/.local/state`. Entries include the time, operation, applicable site IDs,
+attempt number, and HTTP status when available. Successful requests and valid
+empty results stay out of the log. The log rotates at 64 KiB and keeps one backup.
+
 ## Development
 
 - Run `make lint` to check the plugin and tests. On Arch, install `make`, `deno`, and `qt6-declarative`. No Node.js dependencies are needed for linting.
   - `make lint-js` runs `deno lint` on the JavaScript modules in `core/` and `tests/`.
   - `make lint-qml` runs Qt’s `qmllint` against the installed Omarchy shell imports and checks plugin JavaScript for Qt syntax compatibility.
 
+- Run `bash tests/network.sh` to exercise retries, cancellation, cache preservation, and logging with a simulated provider response in headless Quickshell.
 - Symlinks share files instantly, but Omarchy’s watcher can miss changes. Run `omarchy-shell shell reloadPlugins`.
 - If old behavior persists or clicking the label does nothing, run `make reload` (equivalent to `omarchy restart shell`) to clear cached QML.
 

@@ -42,26 +42,14 @@ Item {
 
   Component {
     id: lookupComponent
-    Process {
+    NetworkRequest {
       id: lookup
       property string fromId: ""
       property string toId: ""
-      signal result(var hits, bool failed)
-      stdout: StdioCollector {
-        waitForEnd: true
-        onStreamFinished: {
-          let hits
-          try {
-            hits = lookup.fromId
-              ? Planner.identifyTrips(lookup.fromId, lookup.toId, Transit.api.readTrips(text))
-              : Transit.api.readHits(text)
-          } catch (error) {
-            lookup.result([], true)
-            return
-          }
-          lookup.result(hits, false)
-        }
-      }
+      operation: fromId ? "trip " + fromId + " -> " + toId : "search"
+      parse: text => lookup.fromId
+        ? Planner.identifyTrips(lookup.fromId, lookup.toId, Transit.api.readTrips(text))
+        : Transit.api.readHits(text)
     }
   }
 
@@ -122,7 +110,7 @@ Item {
 
   Timer {
     id: tripTimeout
-    interval: 9000
+    interval: 17000
     onTriggered: {
       service.cancelTripJob()
       service.tripFailed = true
@@ -280,26 +268,22 @@ Item {
         if (!request.running && !saving) request.running = true
       }
 
-      Process {
+      NetworkRequest {
         id: request
         command: Transit.api.getDepartures(worker.siteId)
-        stdout: StdioCollector {
-          waitForEnd: true
-          onStreamFinished: {
-            try {
-              const departures = Transit.api.readDepartures(text)
-              worker.saving = true
-              cache.setText(JSON.stringify({
-                fetchedAt: Date.now(), departures: departures
-              }))
-            } catch (error) {
-              worker.saving = false
-              worker.failed = true
-            }
+        operation: "departures " + worker.siteId
+        parse: text => ({
+          fetchedAt: Date.now(), departures: Transit.api.readDepartures(text)
+        })
+        // Valid records can still yield no displayable departures.
+        isEmpty: snapshot => !Transit.api.getAreas(snapshot).some(area => area.departures.length)
+        onResult: function(snapshot, failed) {
+          if (failed) {
+            worker.failed = true
+            return
           }
-        }
-        onExited: function(code) {
-          if (code !== 0) worker.failed = true
+          worker.saving = true
+          cache.setText(JSON.stringify(snapshot))
         }
       }
 

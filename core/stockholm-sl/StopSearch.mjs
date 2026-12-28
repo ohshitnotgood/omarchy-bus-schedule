@@ -30,7 +30,7 @@ export class StopSearchRequest {
     }
 
     command() {
-        return ["curl", "--disable", "--silent", "--fail", "--max-time", "4",
+        return ["curl", "--disable", "--silent", "--fail", "--write-out", "%{stderr}%{response_code}", "--max-time", "4",
                 "--max-filesize", "65536", "--header", "Accept: application/json", this.url]
     }
 }
